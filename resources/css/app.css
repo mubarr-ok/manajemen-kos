@@ -1,0 +1,16 @@
+@import "tailwindcss";
+@import "../../public/css/app.css";
+
+@source "../views/**/*.blade.php";
+@theme {
+    --font-sans: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+    --color-mist: #e4e0e1;
+    --color-sand: #d6c0b3;
+    --color-clay: #ab886d;
+    --color-espresso: #493628;
+    --color-ink: #0f0d0c;
+    --color-lime: #c8f135;
+    --color-success: #2f8f5b;
+    --color-warning: #8a5a00;
+    --color-danger: #c8402f;
+}
