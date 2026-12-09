@@ -1,53 +1,109 @@
+<div align="center">
+
 # KosKita
 
-Aplikasi web untuk mengelola kamar kos, penghuni, dan pembayaran sewa. Dibuat dengan Laravel 12, Blade, dan Tailwind CSS.
+**Kelola kamar, penghuni, dan pembayaran kos dalam satu tempat.**
+
+Aplikasi manajemen kos berbasis Laravel dengan tampilan responsif berbahasa Indonesia.
+
+[![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)](https://laravel.com)
+[![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)](https://www.php.net)
+[![UI](https://img.shields.io/badge/UI-responsive-C8F135?labelColor=493628)](DESIGN.md)
+[![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20SQLite-493628)](#menjalankan-di-lokal)
+
+[Mulai menggunakan](#menjalankan-di-lokal) · [Panduan UI](DESIGN.md) · [Fitur](#fitur)
+
+</div>
+
+---
+
+## Ringkasan
+
+KosKita membantu pemilik kos melihat kondisi operasional harian tanpa berpindah-pindah catatan. Dashboard menyorot pemasukan dan pembayaran yang perlu ditindaklanjuti, sementara data kamar, penghuni, dan riwayat pembayaran dikelola dari halaman masing-masing.
 
 ## Fitur
 
-- Ringkasan pemasukan, status kamar, pembayaran yang belum tercatat, dan jatuh tempo.
-- Kelola kamar dan penghuni, termasuk catatan pindah penghuni.
-- Catat dan cari riwayat pembayaran, dengan filter dan pengurutan.
-- Tampilan responsif dengan tema terang dan gelap.
+| Bagian | Yang bisa dilakukan |
+|---|---|
+| **Ringkasan** | Pantau pemasukan, okupansi, kamar kosong, pembayaran belum tercatat, dan tanggal penting. |
+| **Data kamar** | Tambah, ubah, dan hapus kamar kosong; lihat harga, catatan, serta status tiap kamar. |
+| **Penghuni kos** | Kelola data penghuni, alihkan kamar, dan simpan riwayat saat penghuni pindah. |
+| **Pembayaran** | Catat nominal secara manual, cari dan filter riwayat, lalu urutkan sesuai kebutuhan. |
 
-## Persyaratan
+Tampilan mendukung tema terang dan gelap. Pada ponsel, navigasi dibuka melalui menu samping.
 
-- PHP 8.2+
-- Composer
-- Node.js dan npm
-- MySQL (misalnya dari XAMPP) atau SQLite
+## Teknologi
 
-## Menjalankan secara lokal
+- Laravel 12 dan PHP 8.2+
+- Blade
+- Tailwind CSS 4 dan Vite
+- MySQL atau SQLite
 
-1. Pasang dependensi PHP dan salin konfigurasi:
+## Menjalankan di lokal
+
+### Persiapan
+
+Pastikan PHP, Composer, Node.js, npm, dan MySQL (atau SQLite) sudah tersedia.
+
+### Instalasi
+
+1. Ambil kode dan pasang dependensi:
 
    ```sh
+   git clone https://github.com/mubarr-ok/manajemen-kos.git
+   cd manajemen-kos
    composer install
+   npm install
+   ```
+
+2. Siapkan konfigurasi aplikasi:
+
+   ```sh
    cp .env.example .env
    php artisan key:generate
    ```
 
-2. Untuk MySQL, buat database bernama `koskita`, lalu sesuaikan `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` di `.env`. Untuk SQLite, ubah `DB_CONNECTION=sqlite` dan buat file database:
+3. Siapkan database:
 
-   ```sh
-   touch database/database.sqlite
-   ```
+   - **MySQL:** buat database `koskita`, lalu sesuaikan `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` pada file `.env`.
+   - **SQLite:** ubah `DB_CONNECTION=sqlite`, lalu buat file database:
 
-3. Siapkan database dan aset:
+     ```sh
+     touch database/database.sqlite
+     ```
+
+4. Jalankan migrasi, data contoh, dan build aset:
 
    ```sh
    php artisan migrate --seed
-   npm install
    npm run build
    ```
 
-4. Jalankan aplikasi:
+5. Mulai server Laravel:
 
    ```sh
    php artisan serve
    ```
 
-Buka [http://127.0.0.1:8000](http://127.0.0.1:8000). Selama mengembangkan UI, jalankan `npm run dev` di terminal lain sebagai pengganti `npm run build`.
+Buka [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
-## Desain
+> **Pengembangan UI:** jalankan `npm run dev` di terminal kedua agar perubahan CSS dimuat langsung. Perintah ini menggantikan `npm run build` selama proses pengembangan.
 
-Panduan token, layout, komponen, dan perilaku UI tersedia di [DESIGN.md](DESIGN.md).
+> **Keamanan:** jangan unggah file `.env` atau membagikan kredensial database. Gunakan `.env.example` sebagai template.
+
+## Struktur proyek
+
+```text
+app/                 Controller, model, dan middleware
+database/migrations/ Skema tabel
+database/seeders/    Data contoh
+resources/views/     Halaman Blade
+resources/css/       Entry stylesheet Vite
+public/css/          Gaya komponen aplikasi
+routes/web.php       Rute halaman
+DESIGN.md            Panduan UI dan token desain
+```
+
+## Panduan desain
+
+Lihat [DESIGN.md](DESIGN.md) untuk palet warna, tipografi, layout responsif, komponen, aksesibilitas, dan motion yang dipakai aplikasi.

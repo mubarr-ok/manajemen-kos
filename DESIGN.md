@@ -2,6 +2,45 @@
 
 > Panduan visual dan perilaku UI yang mencerminkan implementasi aplikasi saat ini. Dokumen ini merujuk pada layout Blade di `resources/views/` dan stylesheet di `public/css/app.css` (dipanggil melalui Vite dari `resources/css/app.css`). Jika implementasi berubah, perbarui panduan ini agar tetap menjadi catatan desain yang akurat.
 
+<div align="center">
+
+**KosKita · Sistem visual**<br>
+Warna hangat · Aksen lime · Navigasi samping · Kartu dan tabel responsif
+
+</div>
+
+### UI dalam satu pandangan
+
+| Area | Pola saat ini |
+|---|---|
+| **Kanvas** | Latar Mist dengan panel putih yang terpisah jelas |
+| **Sorotan** | Kartu pemasukan lime; kartu metrik lain tetap netral |
+| **Navigasi desktop** | Navigasi pill di topbar dan rail ikon di kiri |
+| **Navigasi mobile** | Tombol Menu membuka drawer dari samping |
+| **Kamar** | Kartu geser satu kolom per langkah |
+| **Penghuni dan pembayaran** | Tabel berpaginasi yang berubah menjadi kartu di layar kecil |
+
+### Daftar isi
+
+- [Arah produk](#arah-produk)
+- [Prinsip visual](#prinsip-visual)
+- [Warna dan token](#warna-dan-token)
+  - [Tema gelap](#tema-gelap)
+- [Tipografi](#tipografi)
+- [Layout dan breakpoint](#layout-dan-breakpoint)
+- [Komponen dan perilaku](#komponen-dan-perilaku)
+  - [Navigasi](#navigasi)
+  - [Dashboard](#dashboard)
+  - [Kartu kamar dan carousel](#kartu-kamar-dan-carousel)
+  - [Tabel dan pagination](#tabel-dan-pagination)
+  - [Formulir dan picker](#formulir-dan-picker)
+  - [Dialog dan konfirmasi](#dialog-dan-konfirmasi)
+  - [Tombol, ikon, dan status](#tombol-ikon-dan-status)
+- [Bentuk, jarak, dan elevasi](#bentuk-jarak-dan-elevasi)
+- [Motion](#motion)
+- [Aksesibilitas dan responsif](#aksesibilitas-dan-responsif)
+- [Checklist perubahan UI](#checklist-perubahan-ui)
+
 ## Arah produk
 
 KosKita adalah alat operasional pemilik kos. UI mengutamakan pengecekan pembayaran dan kondisi kamar, input cepat, serta riwayat yang mudah ditelusuri. Gaya visualnya hangat dan ringkas: kanvas abu hangat, permukaan putih, teks hitam, dan lime sebagai sorotan terbatas.
