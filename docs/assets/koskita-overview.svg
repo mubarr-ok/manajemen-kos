@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">Pratinjau dashboard KosKita</title>
+  <desc id="desc">Ilustrasi tampilan ringkasan KosKita dengan navigasi atas dan samping, kartu metrik, daftar kamar, dan pembayaran yang perlu dicatat.</desc>
+  <rect width="1440" height="900" rx="30" fill="#e4e0e1"/>
+  <rect x="24" y="24" width="1392" height="852" rx="28" fill="#f4f1f1"/>
+  <rect x="24" y="24" width="1392" height="92" rx="28" fill="#f4f1f1"/>
+  <rect x="24" y="88" width="1392" height="28" fill="#f4f1f1"/>
+  <rect x="56" y="48" width="46" height="46" rx="15" fill="#0f0d0c"/>
+  <text x="79" y="79" text-anchor="middle" font-family="Arial,sans-serif" font-size="22" font-weight="700" fill="#fff">K</text>
+  <text x="116" y="78" font-family="Arial,sans-serif" font-size="23" font-weight="700" letter-spacing="-1" fill="#0f0d0c">KosKita</text>
+  <rect x="457" y="47" width="518" height="48" rx="24" fill="#fff"/>
+  <rect x="463" y="52" width="121" height="38" rx="20" fill="#c8f135"/>
+  <text x="523" y="77" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="600" fill="#0f0d0c">Ringkasan</text>
+  <text x="648" y="77" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#5c5047">Kamar</text>
+  <text x="769" y="77" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#5c5047">Penghuni</text>
+  <text x="891" y="77" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#5c5047">Pembayaran</text>
+  <text x="1190" y="77" font-family="Arial,sans-serif" font-size="14" fill="#5c5047">Ringkasan operasional</text>
+  <circle cx="1356" cy="71" r="22" fill="#fff" stroke="#d6c0b3"/>
+  <path d="M1356 59v4m0 16v4m-12-12h4m16 0h4m-20-8 3 3m10 10 3 3m0-16-3 3m-10 10-3 3" stroke="#493628" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="112" y1="116" x2="112" y2="844" stroke="#e4e0e1"/>
+  <circle cx="68" cy="170" r="23" fill="#c8f135"/>
+  <path d="m58 170 10-9 10 9v11H72v-7h-8v7h-6z" fill="none" stroke="#0f0d0c" stroke-width="1.8" stroke-linejoin="round"/>
+  <circle cx="68" cy="236" r="21" fill="#fff"/>
+  <rect x="58" y="227" width="20" height="18" rx="2" fill="none" stroke="#5c5047" stroke-width="1.7"/>
+  <path d="M58 233h20m-14 0v-6" stroke="#5c5047" stroke-width="1.5"/>
+  <circle cx="68" cy="302" r="21" fill="#fff"/>
+  <circle cx="64" cy="297" r="3" fill="none" stroke="#5c5047" stroke-width="1.7"/>
+  <path d="M56 313a8 8 0 0 1 16 0m1-12a3 3 0 0 0 0-6m1 9a7 7 0 0 1 6 7" fill="none" stroke="#5c5047" stroke-width="1.7" stroke-linecap="round"/>
+  <circle cx="68" cy="368" r="21" fill="#fff"/>
+  <rect x="57" y="360" width="22" height="16" rx="2" fill="none" stroke="#5c5047" stroke-width="1.7"/>
+  <path d="M57 366h22m-16 5h4" stroke="#5c5047" stroke-width="1.5"/>
+  <text x="152" y="174" font-family="Arial,sans-serif" font-size="34" font-weight="700" letter-spacing="-1.6" fill="#0f0d0c">Ringkasan kos</text>
+  <text x="152" y="205" font-family="Arial,sans-serif" font-size="16" fill="#5c5047">Pemasukan, kamar, dan pembayaran bulan ini.</text>
+  <rect x="1164" y="143" width="206" height="48" rx="24" fill="#0f0d0c"/>
+  <text x="1267" y="173" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="600" fill="#fff">Catat pembayaran</text>
+  <rect x="152" y="239" width="288" height="160" rx="22" fill="#c8f135"/>
+  <text x="176" y="276" font-family="Arial,sans-serif" font-size="15" font-weight="600" fill="#0f0d0c">Pemasukan bulan ini</text>
+  <circle cx="405" cy="270" r="20" fill="#ffffff" fill-opacity=".65"/>
+  <path d="M394 278v-13m0 13h19m-15-6 5-5 4 3 7-9" fill="none" stroke="#0f0d0c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="176" y="337" font-family="Arial,sans-serif" font-size="34" font-weight="700" letter-spacing="-1.5" fill="#0f0d0c">Rp —</text>
+  <text x="176" y="370" font-family="Arial,sans-serif" font-size="14" fill="#0f0d0c">Perubahan dibanding bulan lalu</text>
+  <rect x="456" y="239" width="288" height="160" rx="22" fill="#fff"/>
+  <text x="480" y="276" font-family="Arial,sans-serif" font-size="15" font-weight="600" fill="#5c5047">Kamar terisi</text>
+  <circle cx="709" cy="270" r="20" fill="#f4f1f1"/>
+  <path d="M698 278v-12a2 2 0 0 1 2-2h18a2 2 0 0 1 2 2v12m-22-7h22m-17 0v-5h5v5" fill="none" stroke="#493628" stroke-width="1.5"/>
+  <text x="480" y="337" font-family="Arial,sans-serif" font-size="34" font-weight="700" fill="#0f0d0c">—%</text>
+  <text x="480" y="370" font-family="Arial,sans-serif" font-size="14" fill="#5c5047">Dari seluruh kamar</text>
+  <rect x="760" y="239" width="288" height="160" rx="22" fill="#fff"/>
+  <text x="784" y="276" font-family="Arial,sans-serif" font-size="15" font-weight="600" fill="#5c5047">Sewa belum tercatat</text>
+  <circle cx="1013" cy="270" r="20" fill="#f4f1f1"/>
+  <rect x="1003" y="263" width="20" height="14" rx="2" fill="none" stroke="#493628" stroke-width="1.5"/>
+  <path d="M1003 268h20m-15 5h4" stroke="#493628" stroke-width="1.5"/>
+  <text x="784" y="337" font-family="Arial,sans-serif" font-size="32" font-weight="700" letter-spacing="-1.3" fill="#0f0d0c">Rp —</text>
+  <text x="784" y="370" font-family="Arial,sans-serif" font-size="14" fill="#5c5047">Penghuni belum tercatat bulan ini</text>
+  <rect x="1064" y="239" width="306" height="160" rx="22" fill="#fff"/>
+  <text x="1088" y="276" font-family="Arial,sans-serif" font-size="15" font-weight="600" fill="#5c5047">Kamar tersedia</text>
+  <circle cx="1335" cy="270" r="20" fill="#f4f1f1"/>
+  <path d="M1326 279v-16h18v16m-13-11h8m-8 5h4m3 0h1" fill="none" stroke="#493628" stroke-width="1.5"/>
+  <text x="1088" y="337" font-family="Arial,sans-serif" font-size="34" font-weight="700" fill="#0f0d0c">—</text>
+  <text x="1088" y="370" font-family="Arial,sans-serif" font-size="14" fill="#5c5047">Dari seluruh kamar</text>
+  <rect x="152" y="423" width="758" height="408" rx="22" fill="#fff"/>
+  <text x="180" y="463" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="#0f0d0c">Status kamar</text>
+  <text x="180" y="489" font-family="Arial,sans-serif" font-size="14" fill="#5c5047">Kamar, penghuni, tarif, dan status</text>
+  <text x="840" y="478" text-anchor="end" font-family="Arial,sans-serif" font-size="14" font-weight="600" fill="#493628">Kelola kamar</text>
+  <line x1="180" y1="511" x2="882" y2="511" stroke="#efe5de"/>
+  <rect x="180" y="532" width="48" height="48" rx="14" fill="#f4f1f1"/>
+  <text x="204" y="562" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#493628">01</text>
+  <text x="248" y="550" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#0f0d0c">Kamar 01 · Penghuni</text>
+  <text x="248" y="573" font-family="Arial,sans-serif" font-size="13" fill="#5c5047">Rp — per bulan</text>
+  <rect x="786" y="541" width="83" height="30" rx="15" fill="#e3f3ea"/>
+  <circle cx="802" cy="556" r="4" fill="#216e43"/>
+  <text x="813" y="561" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#216e43">Terisi</text>
+  <line x1="180" y1="598" x2="882" y2="598" stroke="#efe5de"/>
+  <rect x="180" y="619" width="48" height="48" rx="14" fill="#f4f1f1"/>
+  <text x="204" y="649" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#493628">02</text>
+  <text x="248" y="637" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#0f0d0c">Kamar 02 · Penghuni</text>
+  <text x="248" y="660" font-family="Arial,sans-serif" font-size="13" fill="#5c5047">Rp — per bulan</text>
+  <rect x="786" y="628" width="83" height="30" rx="15" fill="#e3f3ea"/>
+  <circle cx="802" cy="643" r="4" fill="#216e43"/>
+  <text x="813" y="648" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#216e43">Terisi</text>
+  <line x1="180" y1="685" x2="882" y2="685" stroke="#efe5de"/>
+  <rect x="180" y="706" width="48" height="48" rx="14" fill="#f4f1f1"/>
+  <text x="204" y="736" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#493628">03</text>
+  <text x="248" y="724" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#0f0d0c">Kamar 03 · Penghuni</text>
+  <text x="248" y="747" font-family="Arial,sans-serif" font-size="13" fill="#5c5047">Rp — per bulan</text>
+  <rect x="786" y="715" width="83" height="30" rx="15" fill="#e3f3ea"/>
+  <circle cx="802" cy="730" r="4" fill="#216e43"/>
+  <text x="813" y="735" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#216e43">Terisi</text>
+  <rect x="928" y="423" width="442" height="408" rx="22" fill="#fff"/>
+  <text x="956" y="463" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="#0f0d0c">Perlu ditindaklanjuti</text>
+  <text x="956" y="489" font-family="Arial,sans-serif" font-size="14" fill="#5c5047">Pembayaran yang belum tercatat bulan ini</text>
+  <line x1="956" y1="511" x2="1342" y2="511" stroke="#efe5de"/>
+  <rect x="956" y="532" width="46" height="46" rx="14" fill="#f4f1f1"/>
+  <text x="979" y="561" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#493628">01</text>
+  <text x="1016" y="550" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#0f0d0c">Penghuni kamar 01</text>
+  <text x="1016" y="572" font-family="Arial,sans-serif" font-size="12" fill="#5c5047">Jatuh tempo tanggal —</text>
+  <rect x="1221" y="539" width="120" height="30" rx="15" fill="#e3ecfb"/>
+  <circle cx="1237" cy="554" r="4" fill="#3158a5"/>
+  <text x="1248" y="559" font-family="Arial,sans-serif" font-size="12" font-weight="600" fill="#3158a5">Belum tercatat</text>
+  <line x1="956" y1="598" x2="1342" y2="598" stroke="#efe5de"/>
+  <rect x="956" y="619" width="46" height="46" rx="14" fill="#f4f1f1"/>
+  <text x="979" y="648" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#493628">02</text>
+  <text x="1016" y="637" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#0f0d0c">Penghuni kamar 02</text>
+  <text x="1016" y="659" font-family="Arial,sans-serif" font-size="12" fill="#5c5047">Jatuh tempo tanggal —</text>
+  <rect x="1221" y="626" width="120" height="30" rx="15" fill="#e3ecfb"/>
+  <circle cx="1237" cy="641" r="4" fill="#3158a5"/>
+  <text x="1248" y="646" font-family="Arial,sans-serif" font-size="12" font-weight="600" fill="#3158a5">Belum tercatat</text>
+  <rect x="956" y="700" width="386" height="1" fill="#efe5de"/>
+  <text x="956" y="733" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#493628">Jatuh tempo 7 hari ke depan</text>
+  <text x="956" y="770" font-family="Arial,sans-serif" font-size="13" fill="#5c5047">Pengingat kontrak dan tanggal sewa</text>
+  <text x="152" y="852" font-family="Arial,sans-serif" font-size="12" fill="#5c5047">Ilustrasi tampilan desktop · angka dan nama hanya contoh</text>
+</svg>

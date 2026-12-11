@@ -9,6 +9,11 @@ Warna hangat · Aksen lime · Navigasi samping · Kartu dan tabel responsif
 
 </div>
 
+<p align="center">
+  <img src="docs/assets/koskita-overview.svg" alt="Sketsa visual dashboard KosKita untuk referensi palet, navigasi, kartu metrik, daftar kamar, dan pengingat pembayaran" width="100%">
+</p>
+<p align="center"><sub>Sketsa ini menunjukkan hierarki UI; data di dalamnya tidak mewakili data penghuni sebenarnya.</sub></p>
+
 ### UI dalam satu pandangan
 
 | Area | Pola saat ini |

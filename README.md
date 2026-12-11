@@ -17,6 +17,11 @@ Aplikasi manajemen kos berbasis Laravel dengan tampilan responsif berbahasa Indo
 
 ---
 
+<p align="center">
+  <img src="docs/assets/koskita-overview.svg" alt="Pratinjau dashboard KosKita: kartu ringkasan, status kamar, dan pembayaran yang perlu ditindaklanjuti" width="100%">
+</p>
+<p align="center"><sub>Ilustrasi UI desktop KosKita. Angka dan nama pada gambar hanya contoh.</sub></p>
+
 ## Ringkasan
 
 KosKita membantu pemilik kos melihat kondisi operasional harian tanpa berpindah-pindah catatan. Dashboard menyorot pemasukan dan pembayaran yang perlu ditindaklanjuti, sementara data kamar, penghuni, dan riwayat pembayaran dikelola dari halaman masing-masing.
@@ -100,6 +105,7 @@ database/seeders/    Data contoh
 resources/views/     Halaman Blade
 resources/css/       Entry stylesheet Vite
 public/css/          Gaya komponen aplikasi
+docs/assets/         Ilustrasi UI untuk dokumentasi
 routes/web.php       Rute halaman
 DESIGN.md            Panduan UI dan token desain
 ```
