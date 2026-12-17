@@ -57,7 +57,16 @@
                 @endif
             </article>
         </section>
-        @if($sourceStats->isNotEmpty())<p class="source-note">Sumber pembayaran periode ini: @foreach($sourceStats as $source){{ $source->sumber === 'sintetis' ? 'data sintetis' : 'data nyata' }} {{ $income ? number_format($source->nominal / $income * 100, 1, ',', '.') : '0' }}% dari pemasukan@unless($loop->last) · @endunless @endforeach</p>@endif
+        @if($sourceStats->isNotEmpty())
+            <p class="source-note">
+                Sumber pembayaran periode ini:
+                @foreach($sourceStats as $source)
+                    {{ $source->sumber === 'sintetis' ? 'data sintetis' : 'data nyata' }}
+                    {{ $income ? number_format($source->nominal / $income * 100, 1, ',', '.') : '0' }}% dari pemasukan
+                    @if(!$loop->last) · @endif
+                @endforeach
+            </p>
+        @endif
 
         <div class="dashboard-grid">
             <section class="panel room-panel" aria-labelledby="room-summary-title">
