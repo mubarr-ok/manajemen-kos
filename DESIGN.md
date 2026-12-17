@@ -173,10 +173,14 @@ Format yang dipakai: rupiah dengan titik ribuan (`Rp 850.000`), tanggal singkat 
 
 ### Simulasi
 
-- Gunakan dua pilihan skenario berbentuk tab: kenaikan tarif dan renovasi kamar.
-- Labeli setiap nilai masukan sebagai asumsi dan jelaskan dasar perhitungannya.
-- Tampilkan pendapatan sebelum/sesudah, selisih, serta batang perbandingan. Renovasi menampilkan biaya total dan estimasi balik modal bila tarif baru lebih tinggi.
-- Hitung hanya dari nilai yang dikirim; perubahan simulasi tidak disimpan sebagai tarif baru.
+- Gunakan tiga tab: stress test, kenaikan harga, dan renovasi.
+- Tampilkan baseline historis dengan pemilih periode 3/6/12/24 bulan, lalu jelaskan sumber dan peringatan kualitas data.
+- Formulir menyebut satuan dan asal nilai asumsi. Parameter renovasi menunjukkan titik minimum, modus, dan maksimum yang dapat disunting.
+- Tampilkan laba, okupansi, margin, titik impas, proyeksi bulanan, rentang hasil, sensitivitas, serta asumsi yang membentuk hasil.
+- Grafik proyeksi membedakan baseline dan skenario dengan garis dan legenda yang tetap terbaca di tema gelap.
+- Skenario tersimpan dapat dipilih untuk dibandingkan (maksimal tiga) dan diekspor sebagai CSV.
+- Halaman status data menjelaskan sumber dataset, waktu impor, jumlah baris per sheet, serta peringatan kualitas.
+- Data simulasi berada di tabel terpisah; menjalankan simulasi tidak mengubah data kamar, penghuni, atau pembayaran operasional.
 
 ### Impor data
 

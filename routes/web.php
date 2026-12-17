@@ -28,6 +28,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/pembayaran', [PaymentController::class, 'store'])->name('payments.store');
     Route::delete('/pembayaran/{payment}', [PaymentController::class, 'destroy'])->name('payments.destroy');
     Route::get('/simulasi', [SimulationController::class, 'index'])->name('simulations.index');
+    Route::post('/simulasi/hitung', [SimulationController::class, 'calculate'])->name('simulations.calculate');
+    Route::post('/simulasi/simpan', [SimulationController::class, 'save'])->name('simulations.save');
+    Route::get('/simulasi/data', [SimulationController::class, 'status'])->name('simulations.status');
+    Route::get('/simulasi/{scenario}/ekspor', [SimulationController::class, 'exportCsv'])->whereNumber('scenario')->name('simulations.export');
+    Route::get('/simulasi/{scenario}/ekspor/{format}', [SimulationController::class, 'export'])->whereNumber('scenario')->whereIn('format',['csv','xlsx'])->name('simulations.export.format');
     Route::get('/impor/template', [ImportController::class, 'template'])->name('imports.template');
     Route::get('/impor', [ImportController::class, 'index'])->name('imports.index');
     Route::post('/impor', [ImportController::class, 'store'])->name('imports.store');
