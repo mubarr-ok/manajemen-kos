@@ -31,7 +31,6 @@
             <div class="topbar-actions">
                 <span class="today">{{ now()->translatedFormat('l, d F Y') }}</span>
                 <span class="signed-in-name">{{ auth()->user()->name }}</span>
-                <form method="POST" action="{{ route('logout') }}">@csrf<button class="button outline small logout-button" type="submit">Keluar</button></form>
                 <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Aktifkan mode gelap" title="Ganti tema">
                     <svg class="theme-icon-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
                     <svg class="theme-icon-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
@@ -64,9 +63,24 @@
                 <a class="nav-link {{ request()->routeIs('imports.*') ? 'active' : '' }}" href="{{ route('imports.index') }}" aria-label="Impor data" title="Impor data" @if(request()->routeIs('imports.*')) aria-current="page" @endif>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 14v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/></svg><span>Impor data</span>
                 </a>
-                <form method="POST" action="{{ route('logout') }}" class="sidebar-logout-form">@csrf<button class="nav-link" type="submit" aria-label="Keluar" title="Keluar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg><span>Keluar</span></button></form>
             </nav>
+            <div class="sidebar-logout-area">
+                <button class="nav-link sidebar-logout-trigger" type="button" aria-label="Keluar" title="Keluar" aria-haspopup="dialog" aria-controls="logout-confirm-dialog" onclick="document.getElementById('logout-confirm-dialog').showModal()">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg><span>Keluar</span>
+                </button>
+            </div>
         </aside>
+
+        <dialog class="room-edit-dialog confirm-dialog logout-confirm-dialog" id="logout-confirm-dialog" aria-labelledby="logout-confirm-title" aria-describedby="logout-confirm-description">
+            <div class="confirm-content">
+                <span class="confirm-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg></span>
+                <div class="confirm-copy"><h2 id="logout-confirm-title">Keluar dari KosKita?</h2><p id="logout-confirm-description">Anda perlu masuk kembali untuk mengelola data kos.</p></div>
+                <div class="confirm-actions">
+                    <button class="button outline" type="button" onclick="document.getElementById('logout-confirm-dialog').close()">Tetap di sini</button>
+                    <form method="POST" action="{{ route('logout') }}">@csrf<button class="button danger" type="submit">Keluar</button></form>
+                </div>
+            </div>
+        </dialog>
 
         <main class="main-area" id="main-content">
             <div class="page-wrap">
@@ -89,6 +103,11 @@
 
     </div>
     <div class="sidebar-scrim" data-mobile-menu-scrim aria-hidden="true" hidden></div>
+    <div class="mobile-logout-float">
+        <button class="nav-link sidebar-logout-trigger" type="button" aria-label="Keluar" title="Keluar" aria-haspopup="dialog" aria-controls="logout-confirm-dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg><span>Keluar</span>
+        </button>
+    </div>
 
     <script>
         const themeButton = document.getElementById('theme-toggle');
@@ -486,6 +505,9 @@
         const mobileMenuScrim = document.querySelector('[data-mobile-menu-scrim]');
         const mobileMenuMedia = matchMedia('(max-width: 767px)');
         const mobileMenuLinks = [...(mobileSidebar?.querySelectorAll('a[href]') || [])];
+        const mobileLogoutFloat = document.querySelector('.mobile-logout-float');
+        const mobileLogoutTrigger = mobileLogoutFloat?.querySelector('button');
+        const logoutConfirmDialog = document.getElementById('logout-confirm-dialog');
         const topbar = document.querySelector('.topbar');
         const mainArea = document.querySelector('.main-area');
         const closeMobileMenu = (restoreFocus = false) => {
@@ -524,6 +546,13 @@
             mobileSidebar.setAttribute('aria-hidden', String(mobileMenuMedia.matches));
         };
         mobileMenuToggle?.addEventListener('click', () => mobileSidebar?.classList.contains('is-open') ? closeMobileMenu(true) : openMobileMenu());
+        mobileLogoutTrigger?.addEventListener('click', () => {
+            closeMobileMenu();
+            logoutConfirmDialog?.showModal();
+        });
+        logoutConfirmDialog?.addEventListener('close', () => {
+            if (mobileMenuMedia.matches) mobileMenuToggle?.focus();
+        });
         mobileMenuClose?.addEventListener('click', () => closeMobileMenu(true));
         mobileMenuScrim?.addEventListener('click', () => closeMobileMenu(true));
         mobileMenuLinks.forEach((link) => link.addEventListener('click', () => closeMobileMenu()));
@@ -537,7 +566,7 @@
                 return;
             }
             if (event.key !== 'Tab') return;
-            const focusable = [mobileMenuClose, ...mobileMenuLinks].filter((item) => item && !item.inert);
+            const focusable = [...(mobileSidebar?.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])') || []), mobileLogoutTrigger].filter((item) => item && !item.inert && item.getClientRects().length);
             if (event.shiftKey && document.activeElement === focusable[0]) {
                 event.preventDefault();
                 focusable.at(-1)?.focus();
