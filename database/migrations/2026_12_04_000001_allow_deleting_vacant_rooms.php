@@ -12,9 +12,13 @@ return new class extends Migration {
             $table->string('room_name')->nullable()->after('room_id');
         });
 
-        DB::table('tenants')
+        $tenants = DB::table('tenants')
             ->join('rooms', 'tenants.room_id', '=', 'rooms.id')
-            ->update(['tenants.room_name' => DB::raw('rooms.name')]);
+            ->select('tenants.id', 'rooms.name')
+            ->get();
+        foreach ($tenants as $tenant) {
+            DB::table('tenants')->where('id', $tenant->id)->update(['room_name' => $tenant->name]);
+        }
 
         Schema::table('tenants', function (Blueprint $table) {
             $table->dropForeign(['room_id']);
