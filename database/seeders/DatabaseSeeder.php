@@ -46,10 +46,12 @@ class DatabaseSeeder extends Seeder
                 ['phone' => $phone],
                 [
                     'room_id' => $rooms[$roomName]->id,
+                    'room_name' => $roomName,
                     'name' => $name,
                     'email' => $email,
                     'started_at' => now()->parse($started)->toDateString(),
                     'moved_out_at' => $movedOut ? now()->parse($movedOut)->toDateString() : null,
+                    'due_day' => 5,
                 ],
             );
             $tenants[$phone] = $tenant;
@@ -71,8 +73,10 @@ class DatabaseSeeder extends Seeder
         foreach ($payments as [$phone, $period, $amount, $paidAt]) {
             Payment::firstOrCreate(
                 ['tenant_id' => $tenants[$phone]->id, 'period' => $period],
-                ['amount' => $amount, 'paid_at' => $paidAt->toDateString(), 'note' => 'Pembayaran sewa'],
+                ['amount' => $amount, 'paid_at' => $paidAt->toDateString(), 'note' => 'Pembayaran sewa', 'tenant_name' => $tenants[$phone]->name, 'room_name' => $rooms[$tenants[$phone]->room_name]->name, 'source' => 'sintetis'],
             );
         }
+
+        app(\App\Services\WarehouseRefresh::class)->refresh();
     }
 }

@@ -59,7 +59,7 @@
                                     <input name="name" value="{{ $room->name }}" required maxlength="30">
                                 </label>
                                 <label>Harga sewa per bulan
-                                    <div class="input-prefix"><span>Rp</span><input name="price" type="number" min="0" value="{{ $room->price }}" required></div>
+                                    <div class="input-prefix"><span>Rp</span><input name="price" type="number" inputmode="numeric" min="0" value="{{ $room->price }}" required></div>
                                 </label>
                                 <label>Catatan kamar
                                     <textarea name="description" rows="3">{{ $room->description }}</textarea>
@@ -101,7 +101,7 @@
         <form method="POST" action="{{ route('rooms.store') }}" class="form-grid">
             @csrf
             <label>Nama atau nomor kamar<input name="name" placeholder="Contoh: Kamar 01" value="{{ old('name') }}" required maxlength="30"></label>
-            <label>Harga sewa per bulan<div class="input-prefix"><span>Rp</span><input name="price" type="number" min="0" placeholder="850000" value="{{ old('price') }}" required></div></label>
+            <label>Harga sewa per bulan<div class="input-prefix"><span>Rp</span><input name="price" type="number" inputmode="numeric" min="0" placeholder="850000" value="{{ old('price') }}" required></div></label>
             <label class="span-two">Catatan kamar <small>(opsional)</small><textarea name="description" rows="3" placeholder="Contoh: Kamar mandi dalam, lantai 2">{{ old('description') }}</textarea></label>
             <div class="span-two form-actions"><button class="button primary">Simpan kamar</button></div>
         </form>

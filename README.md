@@ -30,12 +30,15 @@ KosKita membantu pemilik kos melihat kondisi operasional harian tanpa berpindah-
 
 | Bagian | Yang bisa dilakukan |
 |---|---|
-| **Ringkasan** | Pantau pemasukan, okupansi, kamar kosong, pembayaran belum tercatat, dan tanggal penting. |
+| **Dashboard** | Filter periode dan kamar, pantau pemasukan, okupansi, sewa belum tercatat, tren enam bulan, ketepatan pembayaran, serta tindak lanjut. |
 | **Data kamar** | Tambah, ubah, dan hapus kamar kosong; lihat harga, catatan, serta status tiap kamar. |
 | **Penghuni kos** | Kelola data penghuni, alihkan kamar, dan simpan riwayat saat penghuni pindah. |
 | **Pembayaran** | Catat nominal secara manual, cari dan filter riwayat, lalu urutkan sesuai kebutuhan. |
+| **Simulasi** | Bandingkan asumsi kenaikan tarif dan biaya renovasi tanpa mengubah data operasional. |
+| **Impor** | Unggah CSV/XLSX, tinjau setiap baris, lalu konfirmasi sebelum transaksi ditambahkan. |
+| **Akses pemilik** | Login terlindungi; pembuatan akun melalui perintah Artisan, tanpa pendaftaran publik. |
 
-Tampilan mendukung tema terang dan gelap. Pada ponsel, navigasi dibuka melalui menu samping.
+Dashboard memakai data warehouse sederhana untuk tren dan KPI; ETL juga dapat dijalankan harian. Tampilan mendukung tema terang dan gelap. Pada ponsel, navigasi dibuka melalui menu samping.
 
 ## Teknologi
 
@@ -84,13 +87,21 @@ Pastikan PHP, Composer, Node.js, npm, dan MySQL (atau SQLite) sudah tersedia.
    npm run build
    ```
 
-5. Mulai server Laravel:
+5. Buat akun pemilik melalui terminal. Perintah meminta nama, email, dan kata sandi:
+
+   ```sh
+   php artisan koskita:owner
+   ```
+
+6. Mulai server Laravel:
 
    ```sh
    php artisan serve
    ```
 
 Buka [http://127.0.0.1:8000](http://127.0.0.1:8000).
+
+Untuk memperbarui data warehouse secara manual, jalankan `php artisan dw:refresh`. Aplikasi juga menjadwalkan pembaruan harian; lingkungan produksi perlu menjalankan Laravel Scheduler (`php artisan schedule:work` untuk pengembangan, atau cron scheduler di server).
 
 > **Pengembangan UI:** jalankan `npm run dev` di terminal kedua agar perubahan CSS dimuat langsung. Perintah ini menggantikan `npm run build` selama proses pengembangan.
 
@@ -99,7 +110,7 @@ Buka [http://127.0.0.1:8000](http://127.0.0.1:8000).
 ## Struktur proyek
 
 ```text
-app/                 Controller, model, dan middleware
+app/                 Controller, model, layanan impor dan ETL
 database/migrations/ Skema tabel
 database/seeders/    Data contoh
 resources/views/     Halaman Blade

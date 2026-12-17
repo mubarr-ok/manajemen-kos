@@ -36,6 +36,9 @@ Warna hangat · Aksen lime · Navigasi samping · Kartu dan tabel responsif
 - [Komponen dan perilaku](#komponen-dan-perilaku)
   - [Navigasi](#navigasi)
   - [Dashboard](#dashboard)
+  - [Simulasi](#simulasi)
+  - [Impor data](#impor-data)
+  - [Autentikasi](#autentikasi)
   - [Kartu kamar dan carousel](#kartu-kamar-dan-carousel)
   - [Tabel dan pagination](#tabel-dan-pagination)
   - [Formulir dan picker](#formulir-dan-picker)
@@ -50,14 +53,17 @@ Warna hangat · Aksen lime · Navigasi samping · Kartu dan tabel responsif
 
 KosKita adalah alat operasional pemilik kos. UI mengutamakan pengecekan pembayaran dan kondisi kamar, input cepat, serta riwayat yang mudah ditelusuri. Gaya visualnya hangat dan ringkas: kanvas abu hangat, permukaan putih, teks hitam, dan lime sebagai sorotan terbatas.
 
-Ruang lingkup UI yang tersedia saat ini:
+Ruang lingkup UI yang tersedia:
 
-- **Ringkasan:** pemasukan bulan ini dan perbandingannya dengan bulan lalu, okupansi, sewa yang belum tercatat, kamar tersedia, daftar kamar, pembayaran tertunda, jatuh tempo, kontrak yang segera berakhir, dan pembayaran terbaru.
+- **Dashboard:** filter periode dan kamar, empat KPI, tren pemasukan enam bulan, ketepatan pembayaran, tindak lanjut hari ini, daftar kamar, dan pembayaran terbaru.
 - **Data kamar:** kartu kamar berisi nomor, harga, catatan, status, dan aksi edit/hapus; formulir tambah kamar.
 - **Penghuni kos:** tabel penghuni, status aktif/pindah, edit dan konfirmasi pindah; formulir tambah penghuni.
 - **Pembayaran:** ringkasan pemasukan, formulir pencatatan, pencarian, filter penghuni/periode, pengurutan riwayat, pagination, dan konfirmasi hapus.
+- **Simulasi:** perbandingan asumsi kenaikan tarif atau renovasi. Hasil hanya untuk pertimbangan dan tidak mengubah data operasional.
+- **Impor data:** unggah CSV/XLSX, tinjau baris dan alasan validasi, lalu konfirmasi penambahan pembayaran.
+- **Akses pemilik:** halaman masuk dan keluar; tidak ada formulir pendaftaran publik.
 
-Jangan mendokumentasikan halaman atau fitur yang belum ada sebagai bagian dari UI sekarang.
+Halaman publik berisi pengantar produk dan pratinjau berlabel data contoh. Login menyediakan pesan gagal umum dan mempertahankan email yang dimasukkan.
 
 ## Prinsip visual
 
@@ -107,20 +113,19 @@ Tema gelap diaktifkan melalui `data-theme="dark"` pada elemen `<html>` dan prefe
 | `--mist` | `#14100E` |
 | `--mist-50` | `#1E1815` |
 | `--white` (permukaan) | `#2A221D` |
-| `--border` / `--sand-100` | `#3A302A` |
-| `--card-border` | `#493D35` |
+| `--border` / `--card-border` | `#806F62` |
 | `--ink` (teks utama) | `#F5F2F0` |
 | `--text-muted` | `#C4B8B0` |
 | `--lime` | `#C8F135` |
 
-Dalam tema gelap, tombol utama memakai permukaan terang dan teks gelap melalui `--dark-surface`/`--on-dark`. Status menggunakan variasi teks dan latar gelap yang ditetapkan pada stylesheet. Jangan menghapus border panel: border membantu membedakan kartu dari kanvas.
+Dalam tema gelap, tombol utama memakai permukaan terang dan teks gelap melalui `--dark-surface`/`--on-dark`. Status menggunakan variasi teks dan latar gelap yang ditetapkan pada stylesheet. Border panel `#806F62` memberi batas yang lebih jelas antara kartu dan latar.
 
 ## Tipografi
 
 - **Font:** Plus Jakarta Sans; fallback `Inter, system-ui, sans-serif`.
 - **Judul halaman:** 25–32 px, weight 600, tracking rapat.
 - **Judul panel:** sekitar 18 px, weight 600.
-- **Teks isi:** 13–14 px; metadata umumnya 12 px.
+- **Teks isi:** 13–14 px; metadata dan label tabel minimal 12 px.
 - **Angka finansial dan harga:** gunakan `font-variant-numeric: tabular-nums`.
 - Gunakan kalimat Bahasa Indonesia yang ringkas dan label tombol berupa tindakan, seperti “Catat pembayaran”, “Simpan penghuni”, dan “Tandai pindah”.
 
@@ -131,17 +136,17 @@ Format yang dipakai: rupiah dengan titik ribuan (`Rp 850.000`), tanggal singkat 
 ### Desktop (di atas 767 px)
 
 - Shell terpusat, lebar maksimum 1600 px, dengan topbar dan rail ikon di sisi kiri.
-- Topbar menampilkan logo KosKita, navigasi pill **Ringkasan / Kamar / Penghuni / Pembayaran**, tanggal, dan tombol tema.
-- Rail samping mengulang empat tujuan utama sebagai ikon. Item aktif menggunakan lime dan indikator bergerak yang mengikuti item aktif.
+- Topbar menampilkan logo KosKita, navigasi pill **Dashboard / Kamar / Penghuni / Pembayaran**, nama pemilik, tanggal, tombol Keluar, dan tombol tema.
+- Rail samping menyediakan empat tujuan operasional, Simulasi, Impor data, dan Keluar. Item aktif menggunakan lime dan indikator bergerak yang mengikuti halaman.
 - Konten dibatasi oleh `.page-wrap` dengan lebar maksimum 1440 px.
-- Ringkasan memakai empat kartu metrik; grid turun menjadi dua kolom pada lebar yang lebih kecil. Panel kamar dan tindak lanjut disusun berdampingan pada ruang yang cukup, lalu bertumpuk saat lebar berkurang.
+- Dashboard memakai empat kartu metrik dan panel analitik; grid turun menjadi dua kolom pada lebar yang lebih kecil. Panel kamar dan tindak lanjut disusun berdampingan pada ruang yang cukup, lalu bertumpuk saat lebar berkurang.
 
 ### Tablet dan ponsel
 
 - Breakpoint utama: `1100px`, `767px`, dan `420px`.
 - Di bawah 767 px, shell menjadi penuh layar, topbar tetap terlihat saat halaman digulir, navigasi pill desktop dan tanggal disembunyikan.
 - Tombol **Menu** membuka drawer dari kiri dengan scrim. Drawer memiliki label navigasi, tautan dengan ikon dan teks, serta kontrol tutup. Hindari menggantinya dengan bottom navigation.
-- Ringkasan menggunakan grid dua kolom pada ponsel, lalu satu kolom pada lebar maksimum 420 px.
+- Dashboard menggunakan grid dua kolom pada ponsel, lalu satu kolom pada lebar maksimum 420 px.
 - Kartu kamar menjadi satu kolom pada ponsel. Tabel penghuni dan pembayaran berubah menjadi baris bergaya kartu dengan label kolom yang tetap terbaca.
 - Formulir dua kolom menjadi satu kolom. Aksi simpan melebar penuh pada layar kecil.
 - Pertahankan ruang aman perangkat (`safe-area-inset-bottom`) pada drawer.
@@ -156,12 +161,35 @@ Format yang dipakai: rupiah dengan titik ribuan (`Rp 850.000`), tanggal singkat 
 
 ### Dashboard
 
-- Kartu pemasukan bulan ini adalah satu-satunya kartu metrik berwarna lime.
+- Filter periode dan kamar memperbarui kartu KPI, analisis, serta pembayaran terbaru. Tindak lanjut tetap mengikuti tanggal hari ini dan tidak terpengaruh filter.
+- Empat kartu menunjukkan pemasukan, okupansi, sewa belum tercatat, dan kamar tersedia. Kartu pemasukan adalah satu-satunya kartu metrik berwarna lime.
 - Kartu lain memakai permukaan putih dan ikon garis dalam lingkaran lembut.
-- Cantumkan perubahan dibanding bulan lalu bila data pembanding tersedia.
-- Tampilkan kamar dengan nomor, nama penghuni bila ada, harga, dan status.
+- Cantumkan perubahan dibanding bulan lalu bila ada data pembanding; saat tidak ada, jangan menyimpulkan perubahan.
+- Analisis menampilkan tren pemasukan enam bulan dan persentase pembayaran tepat waktu. KPI ketepatan waktu disembunyikan jika ada penghuni periode terkait tanpa tanggal jatuh tempo.
+- Tampilkan proporsi nilai pemasukan dari pembayaran berlabel data nyata dan sintetis.
+- Tampilkan kartu kamar ringkas dengan nomor, nama penghuni bila ada, harga, dan status; geser satu kolom per langkah.
 - Bagian pembayaran tertunda menampilkan penghuni yang belum tercatat, tanggal jatuh tempo, dan status terlambat. Tampilkan juga jatuh tempo tujuh hari ke depan serta kontrak yang berakhir dalam 30 hari bila ada.
-- Keadaan tanpa data harus menjelaskan langkah berikutnya dan menyediakan tautan/tombol terkait.
+- Keadaan tanpa data menjelaskan filter dan langkah berikutnya serta menyediakan Reset Filter dan Impor Data.
+
+### Simulasi
+
+- Gunakan dua pilihan skenario berbentuk tab: kenaikan tarif dan renovasi kamar.
+- Labeli setiap nilai masukan sebagai asumsi dan jelaskan dasar perhitungannya.
+- Tampilkan pendapatan sebelum/sesudah, selisih, serta batang perbandingan. Renovasi menampilkan biaya total dan estimasi balik modal bila tarif baru lebih tinggi.
+- Hitung hanya dari nilai yang dikirim; perubahan simulasi tidak disimpan sebagai tarif baru.
+
+### Impor data
+
+- Form unggah berada di panel terpisah dengan batas berkas 5 MB dan tautan template CSV.
+- Halaman tinjauan menampilkan jumlah baris siap, bermasalah, dan dilewati; tabel menunjukkan alasan validasi per baris.
+- Sebelum konfirmasi, jelaskan jumlah pembayaran yang akan ditambahkan. Saat selesai, tampilkan kode batch, jumlah ditambahkan, dan jumlah dilewati.
+- Batch impor memakai status dan label sumber agar riwayat data dapat ditelusuri. Kesalahan tidak boleh membuat sebagian pembayaran tersimpan.
+
+### Autentikasi
+
+- Tidak ada pendaftaran publik atau tautan reset sandi selama email belum dikonfigurasi.
+- Login memakai panel ringkas dengan email dan kata sandi serta pesan error umum.
+- Halaman terlindungi mengembalikan pemilik ke halaman tujuan setelah login; sesi berakhir setelah masa tidak aktif yang dikonfigurasi.
 
 ### Kartu kamar dan carousel
 
@@ -220,7 +248,7 @@ Gunakan kelipatan 4 px untuk jarak. Panel desktop umumnya berpadding 24 px, pane
 - Sediakan tautan “Lewati ke konten utama”, struktur heading berurutan, label input, dan nama aksesibel untuk tombol ikon.
 - Tampilkan outline fokus keyboard yang jelas. Navigasi menandai halaman aktif dengan `aria-current`.
 - Dialog dan picker menyediakan semantik yang sesuai; carousel dapat difokuskan dan dijelaskan cara berpindah.
-- Status memakai teks dan warna. Pastikan teks kecil tetap kontras; hindari `--clay` sebagai teks kecil di atas putih.
+- Status memakai teks dan warna. Pastikan teks kecil tetap kontras; hindari `--clay` sebagai teks kecil di atas putih. Label tabel pada tampilan mobile tetap terlihat dan tidak bergantung pada warna saja.
 - Sasaran sentuh minimal 44 × 44 px untuk kontrol utama.
 - Pastikan konten tetap dapat digunakan pada lebar 320 px dan zoom browser 200%, tanpa menyembunyikan aksi penting.
 

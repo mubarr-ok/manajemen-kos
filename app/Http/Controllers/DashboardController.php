@@ -5,46 +5,97 @@ namespace App\Http\Controllers;
 use App\Models\Payment;
 use App\Models\Room;
 use App\Models\Tenant;
+use App\Services\WarehouseRefresh;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __invoke(): View
+    public function __invoke(Request $request, WarehouseRefresh $warehouse): View
     {
-        $rooms = Room::with(['tenants' => fn ($query) => $query->whereNull('moved_out_at')])->withCount(['tenants' => fn ($query) => $query->whereNull('moved_out_at')])->orderBy('name')->get();
-        $payments = Payment::with('tenant.room')->latest('paid_at')->take(5)->get();
-        $month = now()->format('Y-m');
-        $activeTenants = Tenant::with('room')->whereNull('moved_out_at')->get();
-        $paidKeys = Payment::whereIn('tenant_id', $activeTenants->pluck('id'))->get(['tenant_id', 'period'])->mapWithKeys(fn ($payment) => [$payment->tenant_id.'|'.$payment->period => true]);
-        $unpaidTenants = $activeTenants->filter(fn ($tenant) => !$paidKeys->has($tenant->id.'|'.$month))->values();
-        $unpaidTotal = $unpaidTenants->sum(fn ($tenant) => (int) $tenant->room->price);
+        $lastRefresh = DB::table('dw_refresh_runs')->where('status', 'success')->latest('id')->value('updated_at');
+        $latestOperationalChange = collect([
+            DB::table('rooms')->max('updated_at'),
+            DB::table('tenants')->max('updated_at'),
+            DB::table('payments')->max('updated_at'),
+        ])->filter()->max();
+        if (!$lastRefresh || ($latestOperationalChange && CarbonImmutable::parse($latestOperationalChange)->gt(CarbonImmutable::parse($lastRefresh)))) $warehouse->refresh();
+
+        $filters = $request->validate(['period' => ['nullable', 'date_format:Y-m'], 'room' => ['nullable', 'integer', 'exists:rooms,id']]);
+        $period = $filters['period'] ?? now()->format('Y-m');
+        $previousPeriod = CarbonImmutable::createFromFormat('!Y-m-d', $period.'-01')->subMonth()->format('Y-m');
+        $roomId = $filters['room'] ?? null;
+        $roomDimensionIds = DB::table('dw_dim_kamar')->when($roomId, fn ($q) => $q->where('room_id', $roomId))->pluck('id');
+
+        $roomStats = DB::table('dw_fact_hunian')->where('periode', $period)->whereIn('kamar_id', $roomDimensionIds)
+            ->selectRaw('COUNT(*) as total, COALESCE(SUM(terisi), 0) as occupied')->first();
+        $roomCount = (int) ($roomStats->total ?? 0);
+        $occupiedCount = (int) ($roomStats->occupied ?? 0);
+        $incomeFor = fn (string $month) => (int) DB::table('dw_fact_pembayaran')
+            ->join('dw_dim_kamar', 'dw_fact_pembayaran.kamar_id', '=', 'dw_dim_kamar.id')
+            ->where('dw_fact_pembayaran.periode', $month)->whereIn('dw_fact_pembayaran.kamar_id', $roomDimensionIds)
+            ->sum('dw_fact_pembayaran.nominal');
+        $income = $incomeFor($period);
+        $lastMonthIncome = $incomeFor($previousPeriod);
+        $sourceStats = DB::table('dw_fact_pembayaran')->join('dw_dim_kamar', 'dw_fact_pembayaran.kamar_id', '=', 'dw_dim_kamar.id')
+            ->where('dw_fact_pembayaran.periode', $period)->whereIn('dw_fact_pembayaran.kamar_id', $roomDimensionIds)
+            ->select('sumber')->selectRaw('COUNT(*) as jumlah, SUM(nominal) as nominal')->groupBy('sumber')->get();
+
+        // Follow-ups stay anchored to today even when the analytics period is changed.
+        $activeTenants = Tenant::with(['room', 'payments' => fn ($q) => $q->where('period', now()->format('Y-m'))])
+            ->whereNull('moved_out_at')->get();
+        $unpaidTenants = $activeTenants->filter(fn ($tenant) => !$tenant->payments->isNotEmpty())->values();
+        $periodStart = CarbonImmutable::createFromFormat('!Y-m-d', $period.'-01');
+        $periodEnd = $periodStart->endOfMonth();
+        $periodTenants = Tenant::whereDate('started_at', '<=', $periodEnd->toDateString())
+            ->where(fn ($q) => $q->whereNull('moved_out_at')->orWhereDate('moved_out_at', '>=', $periodStart->toDateString()))
+            ->when($roomId, fn ($q) => $q->where('room_id', $roomId))->with('room')->get();
+        $paidTenantIds = Payment::whereIn('tenant_id', $periodTenants->pluck('id'))->where('period', $period)->pluck('tenant_id')->all();
+        $periodUnpaidTenants = $periodTenants->whereNotIn('id', $paidTenantIds);
+        $unpaidTotal = (int) $periodUnpaidTenants->sum(fn ($tenant) => $tenant->room?->price ?? 0);
         $dueSoonTenants = collect();
-        foreach ($activeTenants as $tenant) {
+        foreach ($unpaidTenants as $tenant) {
+            if (!$tenant->due_day) continue;
             $dueDay = min((int) $tenant->due_day, 28);
-            $dueDate = now()->copy()->startOfMonth()->day($dueDay);
-            if ($dueDate->lt(now()->startOfDay())) $dueDate->addMonth()->day($dueDay);
-            $duePeriod = $dueDate->format('Y-m');
-            if ($dueDate->between(now()->startOfDay(), now()->addDays(7)->endOfDay()) && !$paidKeys->has($tenant->id.'|'.$duePeriod)) {
+            $dueDate = now()->startOfMonth()->day($dueDay);
+            if ($dueDate->lt(now()->startOfDay())) $dueDate = $dueDate->addMonth()->day($dueDay);
+            if ($dueDate->between(now()->startOfDay(), now()->addDays(7)->endOfDay())) {
                 $tenant->setAttribute('next_due_at', $dueDate);
                 $dueSoonTenants->push($tenant);
             }
         }
         $endingContracts = $activeTenants->filter(fn ($tenant) => $tenant->contract_ends_at && $tenant->contract_ends_at->between(now(), now()->addDays(30)));
-        $lastMonthIncome = Payment::where('period', now()->subMonth()->format('Y-m'))->sum('amount');
 
-        return view('dashboard', [
-            'roomCount' => Room::count(),
-            'occupiedCount' => Tenant::whereNull('moved_out_at')->distinct('room_id')->count('room_id'),
-            'tenantCount' => Tenant::whereNull('moved_out_at')->count(),
-            'income' => Payment::where('period', $month)->sum('amount'),
-            'rooms' => $rooms,
-            'payments' => $payments,
-            'activeTenants' => $activeTenants,
-            'unpaidTenants' => $unpaidTenants,
-            'unpaidTotal' => $unpaidTotal,
-            'dueSoonTenants' => $dueSoonTenants,
-            'endingContracts' => $endingContracts,
-            'lastMonthIncome' => $lastMonthIncome,
-        ]);
+        $trendLabels = $incomeTrend = [];
+        for ($offset = 5; $offset >= 0; $offset--) {
+            $month = CarbonImmutable::createFromFormat('!Y-m-d', $period.'-01')->subMonths($offset);
+            $trendLabels[] = $month->translatedFormat('M y');
+            $incomeTrend[] = $incomeFor($month->format('Y-m'));
+        }
+
+        $periodTenants->load(['payments' => fn ($q) => $q->where('period', $period)]);
+        $onTimeCount = $lateCount = 0;
+        $hasMissingDueDay = $periodTenants->contains(fn ($tenant) => !$tenant->due_day);
+        foreach ($periodTenants as $tenant) {
+            if (!$tenant->due_day) continue;
+            $dueDate = $periodStart->day(min((int) $tenant->due_day, 28));
+            $payment = $tenant->payments->first();
+            if ($payment && $payment->paid_at->lte($dueDate)) $onTimeCount++;
+            elseif (($payment && $payment->paid_at->gt($dueDate)) || (!$payment && $dueDate->lt(now()))) $lateCount++;
+        }
+        $timelinessTotal = $onTimeCount + $lateCount;
+        $onTimePercent = !$hasMissingDueDay && $timelinessTotal ? (int) round($onTimeCount / $timelinessTotal * 100) : null;
+
+        $rooms = Room::with(['tenants' => fn ($q) => $q->whereNull('moved_out_at')])
+            ->withCount(['tenants as active_tenants_count' => fn ($q) => $q->whereNull('moved_out_at')])
+            ->orderBy('name')->get();
+        $payments = Payment::with('tenant.room')->where('period', $period)
+            ->when($roomId, fn ($q) => $q->whereHas('tenant', fn ($tenant) => $tenant->where('room_id', $roomId)))
+            ->latest('paid_at')->take(5)->get();
+
+        $periodUnpaidCount = $periodUnpaidTenants->count();
+        return view('dashboard', compact('period', 'roomId', 'roomCount', 'occupiedCount', 'income', 'lastMonthIncome', 'sourceStats', 'unpaidTenants', 'unpaidTotal', 'periodUnpaidCount', 'activeTenants', 'dueSoonTenants', 'endingContracts', 'rooms', 'payments', 'trendLabels', 'incomeTrend', 'onTimeCount', 'lateCount', 'onTimePercent', 'timelinessTotal') + ['filterRooms' => Room::orderBy('name')->get()]);
     }
 }

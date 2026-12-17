@@ -10,7 +10,7 @@ class Payment extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['tenant_id', 'amount', 'period', 'paid_at', 'note'];
+    protected $fillable = ['tenant_id', 'amount', 'period', 'paid_at', 'note', 'import_batch_id', 'source', 'tenant_name', 'room_name'];
 
     protected function casts(): array
     {

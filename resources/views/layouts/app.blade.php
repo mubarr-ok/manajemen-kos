@@ -4,31 +4,34 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? 'Ringkasan' }} | KosKita</title>
+    <title>{{ $title ?? 'Dashboard' }} | KosKita</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>if (localStorage.getItem('koskita-theme') === 'dark') document.documentElement.dataset.theme = 'dark';</script>
     @vite(['resources/css/app.css'])
 </head>
 <body>
     <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
     <div class="app-shell">
         <header class="topbar">
-            <a class="brand" href="{{ route('dashboard') }}" aria-label="KosKita, buka Ringkasan">
+            <a class="brand" href="{{ route('dashboard') }}" aria-label="KosKita, buka Dashboard">
                 <span class="brand-mark" aria-hidden="true">K</span><span>KosKita</span>
             </a>
-            <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-haspopup="dialog" aria-controls="mobile-sidebar" aria-expanded="false">
+            <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="Buka menu" aria-haspopup="dialog" aria-controls="mobile-sidebar" aria-expanded="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
             <nav class="primary-nav has-nav-indicator" aria-label="Navigasi utama">
                 <span class="nav-indicator" aria-hidden="true"></span>
-                <a class="{{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif>Ringkasan</a>
+                <a class="{{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif>Dashboard</a>
                 <a class="{{ request()->routeIs('rooms.*') ? 'active' : '' }}" href="{{ route('rooms.index') }}" @if(request()->routeIs('rooms.*')) aria-current="page" @endif>Kamar</a>
                 <a class="{{ request()->routeIs('tenants.*') ? 'active' : '' }}" href="{{ route('tenants.index') }}" @if(request()->routeIs('tenants.*')) aria-current="page" @endif>Penghuni</a>
                 <a class="{{ request()->routeIs('payments.*') ? 'active' : '' }}" href="{{ route('payments.index') }}" @if(request()->routeIs('payments.*')) aria-current="page" @endif>Pembayaran</a>
             </nav>
             <div class="topbar-actions">
                 <span class="today">{{ now()->translatedFormat('l, d F Y') }}</span>
+                <span class="signed-in-name">{{ auth()->user()->name }}</span>
+                <form method="POST" action="{{ route('logout') }}">@csrf<button class="button outline small logout-button" type="submit">Keluar</button></form>
                 <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Aktifkan mode gelap" title="Ganti tema">
                     <svg class="theme-icon-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
                     <svg class="theme-icon-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
@@ -38,13 +41,13 @@
 
         <aside class="sidebar" id="mobile-sidebar" aria-label="Navigasi utama">
             <div class="mobile-sidebar-heading">
-                <b>Menu</b>
+                <div><b>Menu</b><small class="mobile-sidebar-user">{{ auth()->user()->name }}</small></div>
                 <button class="icon-button" type="button" data-mobile-menu-close aria-label="Tutup menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
             <nav class="side-nav has-nav-indicator" aria-label="Halaman aplikasi">
                 <span class="nav-indicator" aria-hidden="true"></span>
-                <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}" aria-label="Ringkasan" title="Ringkasan" @if(request()->routeIs('dashboard')) aria-current="page" @endif>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/></svg><span>Ringkasan</span>
+                <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}" aria-label="Dashboard" title="Dashboard" @if(request()->routeIs('dashboard')) aria-current="page" @endif>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/></svg><span>Dashboard</span>
                 </a>
                 <a class="nav-link {{ request()->routeIs('rooms.*') ? 'active' : '' }}" href="{{ route('rooms.index') }}" aria-label="Kamar" title="Kamar" @if(request()->routeIs('rooms.*')) aria-current="page" @endif>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12M3 14h18M7 14V9h4v5m-8 6h18"/></svg><span>Kamar</span>
@@ -55,6 +58,13 @@
                 <a class="nav-link {{ request()->routeIs('payments.*') ? 'active' : '' }}" href="{{ route('payments.index') }}" aria-label="Pembayaran" title="Pembayaran" @if(request()->routeIs('payments.*')) aria-current="page" @endif>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19m-14 5h4"/></svg><span>Pembayaran</span>
                 </a>
+                <a class="nav-link {{ request()->routeIs('simulations.*') ? 'active' : '' }}" href="{{ route('simulations.index') }}" aria-label="Simulasi" title="Simulasi" @if(request()->routeIs('simulations.*')) aria-current="page" @endif>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/></svg><span>Simulasi</span>
+                </a>
+                <a class="nav-link {{ request()->routeIs('imports.*') ? 'active' : '' }}" href="{{ route('imports.index') }}" aria-label="Impor data" title="Impor data" @if(request()->routeIs('imports.*')) aria-current="page" @endif>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 14v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/></svg><span>Impor data</span>
+                </a>
+                <form method="POST" action="{{ route('logout') }}" class="sidebar-logout-form">@csrf<button class="nav-link" type="submit" aria-label="Keluar" title="Keluar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg><span>Keluar</span></button></form>
             </nav>
         </aside>
 
@@ -64,10 +74,11 @@
                     <div class="flash success" role="status" aria-live="polite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>{{ session('success') }}</div>
                 @endif
                 @if(session('error'))
-                    <div class="flash error" role="alert" aria-live="assertive">{{ session('error') }}</div>
+                    <div class="flash error" role="alert" aria-live="assertive"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3.5h.01"/></svg><span>{{ session('error') }}</span></div>
                 @endif
                 @if($errors->any())
                     <div class="flash error" role="alert" aria-live="assertive">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3.5h.01"/></svg>
                         <div><b>Perbaiki data berikut:</b><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
                     </div>
                 @endif
@@ -81,13 +92,17 @@
 
     <script>
         const themeButton = document.getElementById('theme-toggle');
-        const savedTheme = localStorage.getItem('koskita-theme');
-        if (savedTheme === 'dark') document.documentElement.dataset.theme = 'dark';
+        const syncThemeButton = () => {
+            const isDark = document.documentElement.dataset.theme === 'dark';
+            themeButton.setAttribute('aria-label', isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap');
+            themeButton.setAttribute('aria-pressed', String(isDark));
+        };
+        syncThemeButton();
         themeButton.addEventListener('click', () => {
             const isDark = document.documentElement.dataset.theme !== 'dark';
             document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
             localStorage.setItem('koskita-theme', isDark ? 'dark' : 'light');
-            themeButton.setAttribute('aria-label', isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap');
+            syncThemeButton();
         });
         document.querySelectorAll('[data-select-menu]').forEach((menu) => {
             const select = menu.querySelector('select');
@@ -597,6 +612,7 @@
         }));
 
         const revealTargets = [...document.querySelectorAll('.stats-grid, .dashboard-grid, .room-cards, .table-panel, .form-panel')];
+        const hashTarget = window.location.hash ? document.querySelector(window.location.hash) : null;
         if (navigationType === 'navigate' && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
             const revealObserver = new IntersectionObserver((entries, observer) => {
                 entries.forEach(entry => {
@@ -606,7 +622,7 @@
                 });
             }, { threshold: 0.08, rootMargin: '0px 0px -6% 0px' });
             revealTargets.forEach(element => {
-                if (element.getBoundingClientRect().top < innerHeight) return;
+                if (element.getBoundingClientRect().top < innerHeight || (hashTarget && (element === hashTarget || element.contains(hashTarget)))) return;
                 element.classList.add('scroll-reveal-pending');
                 revealObserver.observe(element);
             });

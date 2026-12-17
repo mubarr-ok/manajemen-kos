@@ -89,8 +89,8 @@
                     <tbody>
                         @forelse($payments as $payment)
                             <tr>
-                                <td><div class="table-person"><div class="payment-avatar">{{ strtoupper(substr($payment->tenant->name, 0, 1)) }}</div><b>{{ $payment->tenant->name }}</b></div></td>
-                                <td><span class="room-chip">{{ $payment->tenant->room?->name ?? $payment->tenant->room_name ?? 'Kamar dihapus' }}</span></td>
+                                <td><div class="table-person"><div class="payment-avatar">{{ strtoupper(substr($payment->tenant_name ?: $payment->tenant->name, 0, 1)) }}</div><b>{{ $payment->tenant_name ?: $payment->tenant->name }}</b></div></td>
+                                <td><span class="room-chip">{{ $payment->room_name ?: $payment->tenant->room?->name ?? $payment->tenant->room_name ?? 'Kamar dihapus' }}</span></td>
                                 <td>{{ \Carbon\Carbon::createFromFormat('Y-m', $payment->period)->translatedFormat('F Y') }}</td>
                                 <td>{{ $payment->paid_at->translatedFormat('d M Y') }}</td>
                                 <td><b class="amount">Rp {{ number_format($payment->amount, 0, ',', '.') }}</b></td>
@@ -150,7 +150,7 @@
                 </div>
             </label>
             <label>Nominal pembayaran <small>Terisi dari harga kamar; sesuaikan dengan jumlah yang dibayar.</small>
-                <div class="input-prefix"><span>Rp</span><input name="amount" type="number" min="1" value="{{ old('amount') }}" placeholder="Pilih penghuni" required></div>
+                <div class="input-prefix"><span>Rp</span><input name="amount" type="number" inputmode="numeric" min="1" value="{{ old('amount') }}" placeholder="Pilih penghuni" required></div>
             </label>
             <label>Periode sewa<input name="period" type="month" value="{{ old('period', now()->format('Y-m')) }}" required></label>
             <label>Tanggal pembayaran<input name="paid_at" type="date" value="{{ old('paid_at', now()->format('Y-m-d')) }}" required></label>

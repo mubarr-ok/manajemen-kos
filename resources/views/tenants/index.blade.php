@@ -33,7 +33,7 @@
                                         <form class="confirm-content" method="POST" action="{{ route('tenants.destroy', $tenant) }}">
                                             @csrf @method('DELETE')
                                             <span class="confirm-mark neutral" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></svg></span>
-                                            <div class="confirm-copy"><h2 id="move-tenant-title-{{ $tenant->id }}">Tandai {{ $tenant->name }} sudah pindah?</h2><p>Riwayat penghuni tetap tersimpan. Kamar ini akan tersedia kembali.</p></div>
+                                            <div class="confirm-copy"><h2 id="move-tenant-title-{{ $tenant->id }}">Tandai {{ $tenant->name }} sudah pindah?</h2><p id="move-tenant-description-{{ $tenant->id }}">Riwayat penghuni tetap tersimpan. Kamar ini akan tersedia kembali.</p></div>
                                             <div class="confirm-actions"><button class="button outline" type="button" onclick="this.closest('dialog').close()">Batal</button><button class="button primary" type="submit">Ya, tandai pindah</button></div>
                                         </form>
                                     </dialog>
@@ -66,7 +66,7 @@
                                             </label>
                                             <label>Mulai tinggal<input name="started_at" type="date" value="{{ $tenant->started_at->format('Y-m-d') }}" required></label>
                                             <label>Tanggal akhir kontrak<input name="contract_ends_at" type="date" value="{{ $tenant->contract_ends_at?->format('Y-m-d') }}"></label>
-                                            <label>Tanggal jatuh tempo tiap bulan<input name="due_day" type="number" min="1" max="28" value="{{ $tenant->due_day }}" required></label>
+                                            <label>Tanggal jatuh tempo tiap bulan<input name="due_day" type="number" inputmode="numeric" min="1" max="28" value="{{ $tenant->due_day }}" required></label>
                                             <label>Tanggal pindah <small>Kosongkan jika masih tinggal</small><input name="moved_out_at" type="date" value="{{ $tenant->moved_out_at?->format('Y-m-d') }}"></label>
                                         </div>
                                         <div class="dialog-actions"><button class="button outline" type="button" onclick="this.closest('dialog').close()">Batal</button><button class="button primary">Simpan perubahan</button></div>
@@ -109,7 +109,7 @@
                 </div>
             </label>
             <label>Tanggal mulai tinggal<input name="started_at" type="date" value="{{ old('started_at', now()->format('Y-m-d')) }}" required></label>
-            <label>Tanggal jatuh tempo tiap bulan<input name="due_day" type="number" min="1" max="28" value="{{ old('due_day', 5) }}" required></label>
+            <label>Tanggal jatuh tempo tiap bulan<input name="due_day" type="number" inputmode="numeric" min="1" max="28" value="{{ old('due_day', 5) }}" required></label>
             <label>Tanggal akhir kontrak <small>(opsional)</small><input name="contract_ends_at" type="date" value="{{ old('contract_ends_at') }}"></label>
             <div class="span-two form-actions"><button class="button primary">Simpan penghuni</button></div>
         </form>

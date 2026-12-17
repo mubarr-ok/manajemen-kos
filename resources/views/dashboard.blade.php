@@ -1,126 +1,131 @@
-@extends('layouts.app', ['title' => 'Ringkasan'])
+@extends('layouts.app', ['title' => 'Dashboard'])
 
 @section('content')
-    <div class="page-heading">
-        <div>
-            <h1>Ringkasan kos</h1>
-            <p>Pemasukan, kamar, dan pembayaran bulan ini.</p>
-        </div>
-        <a href="{{ route('payments.index') }}#form-pembayaran" class="button primary">Catat pembayaran</a>
+    <div class="page-heading dashboard-heading">
+        <div><h1>Ringkasan kos</h1><p>Pantau pemasukan, kondisi kamar, dan pembayaran yang perlu ditindaklanjuti.</p></div>
+        <div class="dashboard-quick-actions"><a href="{{ route('simulations.index') }}" class="button outline">Jalankan simulasi</a><a href="{{ route('imports.index') }}" class="button secondary">Impor data</a><a href="{{ route('payments.index') }}#form-pembayaran" class="button primary">Catat pembayaran</a></div>
     </div>
 
-    <section class="stats-grid" aria-label="Ringkasan operasional">
-        <article class="stat-card stat-income">
-            <div class="stat-top"><span>Pemasukan bulan ini</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 14l4-4 3 3 6-7"/></svg></span></div>
-            <div class="stat-value stat-money">Rp {{ number_format($income, 0, ',', '.') }}</div>
-            <div class="stat-note">@if($lastMonthIncome > 0){{ $income >= $lastMonthIncome ? 'Naik' : 'Turun' }} {{ number_format(abs(($income - $lastMonthIncome) / $lastMonthIncome * 100), 1, ',', '.') }}% dibanding bulan lalu @else Pemasukan bulan lalu Rp 0 @endif</div>
-        </article>
-        <article class="stat-card">
-            <div class="stat-top"><span>Kamar terisi</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12M3 14h18M7 14V9h4v5"/></svg></span></div>
-            <div class="stat-value">{{ $roomCount ? round($occupiedCount / $roomCount * 100) : 0 }}<small>%</small></div>
-            <div class="stat-note">{{ $occupiedCount }} dari {{ $roomCount }} kamar terisi</div>
-        </article>
-        <article class="stat-card">
-            <div class="stat-top"><span>Sewa belum tercatat</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19m-14 5h4"/></svg></span></div>
-            <div class="stat-value stat-money">Rp {{ number_format($unpaidTotal, 0, ',', '.') }}</div>
-            <div class="stat-note">{{ $unpaidTenants->count() }} penghuni belum punya catatan bulan ini</div>
-        </article>
-        <article class="stat-card">
-            <div class="stat-top"><span>Kamar tersedia</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5h16v16M8 9h8M8 13h3m2 0h3M8 17h8"/></svg></span></div>
-            <div class="stat-value">{{ max(0, $roomCount - $occupiedCount) }}</div>
-            <div class="stat-note">Dari {{ $roomCount }} kamar</div>
-        </article>
-    </section>
-
-    <div class="dashboard-grid">
-        <section class="panel room-panel" aria-labelledby="room-summary-title">
-            <div class="panel-heading">
-                <div><h2 id="room-summary-title">Status kamar</h2><p>{{ $roomCount }} kamar terdaftar</p></div>
-                <a class="text-link" href="{{ route('rooms.index') }}">Kelola kamar</a>
+    <form class="dashboard-filters panel" method="GET" action="{{ route('dashboard') }}" aria-label="Filter dashboard">
+        <label>Periode<input type="month" name="period" value="{{ $period }}" required></label>
+        <label id="dashboard-room-label">Kamar
+            <div class="select-menu" data-select-menu data-optional>
+                <select class="select-native" name="room" tabindex="-1" aria-hidden="true">
+                    <option value="">Semua kamar</option>
+                    @foreach($filterRooms as $option)<option value="{{ $option->id }}" @selected($roomId == $option->id)>{{ $option->name }}</option>@endforeach
+                </select>
+                <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="dashboard-room-options" aria-labelledby="dashboard-room-label dashboard-room-value">
+                    <span id="dashboard-room-value" data-select-value>Semua kamar</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="select-options" id="dashboard-room-options" role="listbox" aria-label="Filter berdasarkan kamar" popover="manual" hidden>
+                    <button class="select-option" type="button" role="option" data-value="" aria-selected="{{ $roomId ? 'false' : 'true' }}">Semua kamar<span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    @foreach($filterRooms as $option)
+                        <button class="select-option" type="button" role="option" data-value="{{ $option->id }}" aria-selected="{{ $roomId == $option->id ? 'true' : 'false' }}">
+                            <span class="option-copy"><span>{{ $option->name }}</span><small>· Rp {{ number_format($option->price, 0, ',', '.') }}</small></span>
+                            <span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
+                        </button>
+                    @endforeach
+                </div>
             </div>
-            @forelse($rooms as $room)
-                <div class="room-row">
-                    <div class="room-avatar">{{ substr($room->name, -2) }}</div>
-                    <div class="room-info">
-                        <b>{{ $room->name }}{{ $room->tenants->isNotEmpty() ? ' · '.$room->tenants->first()->name : '' }}</b>
-                        <span>Rp {{ number_format($room->price, 0, ',', '.') }} per bulan</span>
-                    </div>
-                    <span class="status {{ $room->tenants_count ? 'occupied' : 'left' }}"><i></i>{{ $room->tenants_count ? 'Terisi' : 'Kosong' }}</span>
-                </div>
-            @empty
-                <div class="empty-state">
-                    <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12M3 14h18"/></svg></span>
-                    <b>Belum ada kamar</b><p>Tambahkan kamar untuk mencatat penghuni dan sewa.</p>
-                    <a href="{{ route('rooms.index') }}#form-kamar" class="button primary">Tambah kamar</a>
-                </div>
-            @endforelse
+        </label>
+        <div class="dashboard-filter-actions"><button class="button secondary" type="submit" data-loading-label="Memuat...">Terapkan filter</button>@if($roomId || $period !== now()->format('Y-m'))<a class="text-link" href="{{ route('dashboard') }}">Reset</a>@endif</div>
+    </form>
+
+    @if($roomCount === 0 && $income === 0 && $rooms->isEmpty())
+        <section class="panel dashboard-no-data"><span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12M3 14h18"/></svg></span><h2>Data tidak ditemukan</h2><p>Belum ada catatan untuk filter periode dan kamar ini.</p><div><a class="button outline" href="{{ route('dashboard') }}">Reset filter</a><a class="button primary" href="{{ route('imports.index') }}">Impor data</a></div></section>
+    @else
+        <section class="stats-grid" aria-label="Metrik periode terpilih">
+            <article class="stat-card stat-income"><div class="stat-top"><span>Pemasukan · {{ \Carbon\Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y') }}</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 14l4-4 3 3 6-7"/></svg></span></div><div class="stat-value stat-money">Rp {{ number_format($income, 0, ',', '.') }}</div><div class="stat-note">@if($lastMonthIncome > 0){{ $income >= $lastMonthIncome ? 'Naik' : 'Turun' }} {{ number_format(abs(($income - $lastMonthIncome) / $lastMonthIncome * 100), 1, ',', '.') }}% dibanding bulan lalu @else Belum ada pembanding bulan lalu @endif</div></article>
+            <article class="stat-card"><div class="stat-top"><span>Okupansi</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12M3 14h18M7 14V9h4v5"/></svg></span></div><div class="stat-value">{{ $roomCount ? round($occupiedCount / $roomCount * 100) : 0 }}<small>%</small></div><div class="stat-note">{{ $occupiedCount }} dari {{ $roomCount }} kamar terisi</div></article>
+            <article class="stat-card"><div class="stat-top"><span>Sewa belum tercatat</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19m-14 5h4"/></svg></span></div><div class="stat-value stat-money">Rp {{ number_format($unpaidTotal, 0, ',', '.') }}</div><div class="stat-note">{{ $periodUnpaidCount }} penghuni tanpa pembayaran di periode ini</div></article>
+            <article class="stat-card"><div class="stat-top"><span>Kamar tersedia</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5h16v16M8 9h8M8 13h3m2 0h3M8 17h8"/></svg></span></div><div class="stat-value">{{ max(0, $roomCount - $occupiedCount) }}</div><div class="stat-note">Dari {{ $roomCount }} kamar</div></article>
         </section>
 
-        <div class="dashboard-side-stack">
-            <section class="panel action-panel" aria-labelledby="followup-title">
-                <div class="panel-heading">
-                    <div>
-                        <h2 id="followup-title">Pembayaran belum tercatat</h2>
-                        <p>
-                            @if($activeTenants->isEmpty())
-                                Belum ada penghuni aktif.
-                            @else
-                                Pembayaran tercatat untuk {{ $activeTenants->count() - $unpaidTenants->count() }} dari {{ $activeTenants->count() }} penghuni bulan ini.
-                            @endif
-                        </p>
-                    </div>
+        <section class="analytics-grid" aria-label="Analisis periode terpilih">
+            <article class="panel analytics-card"><div class="panel-heading"><div><h2>Tren pemasukan</h2><p>Enam bulan sampai {{ \Carbon\Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y') }}</p></div></div>
+                @php($maxIncome = max(1, ...$incomeTrend))
+                <div class="income-chart" role="img" aria-label="Grafik tren pemasukan enam bulan: @foreach($trendLabels as $i => $label){{ $label }} Rp {{ number_format($incomeTrend[$i], 0, ',', '.') }}@if(!$loop->last); @endif @endforeach">
+                    @foreach($incomeTrend as $i => $amount)<div class="chart-column {{ $loop->last ? 'is-current' : '' }}"><div class="chart-track" title="{{ $trendLabels[$i] }}: Rp {{ number_format($amount, 0, ',', '.') }}"><span class="chart-bar {{ $loop->last ? 'current' : '' }}" style="--bar-height: {{ max(3, (int) round($amount / $maxIncome * 100)) }}%"></span></div><span class="chart-month">{{ $trendLabels[$i] }}</span><small title="Rp {{ number_format($amount, 0, ',', '.') }}">Rp {{ number_format($amount, 0, ',', '.') }}</small></div>@endforeach
                 </div>
-                @forelse($unpaidTenants as $tenant)
-                    <div class="room-row">
-                        <div class="room-avatar">{{ substr($tenant->room->name, -2) }}</div>
-                        <div class="room-info"><b>{{ $tenant->name }}</b><span>{{ $tenant->room->name }} · jatuh tempo tgl. {{ $tenant->due_day }}</span></div>
-                        <span class="status {{ now()->day > $tenant->due_day ? 'overdue' : 'info' }}"><i></i>{{ now()->day > $tenant->due_day ? 'Terlambat' : 'Belum tercatat' }}</span>
-                    </div>
-                @empty
-                    <div class="empty-state compact">
-                        <b>
-                            @if($activeTenants->isEmpty())
-                                Belum ada penghuni aktif.
-                            @else
-                                Tidak ada pembayaran yang tertunda.
-                            @endif
-                        </b>
-                        <p>
-                            @if($activeTenants->isEmpty())
-                                Tambahkan penghuni untuk melihat catatan pembayaran.
-                            @else
-                                Catatan pembayaran bulan ini sudah lengkap.
-                            @endif
-                        </p>
-                    </div>
-                @endforelse
-                @if($dueSoonTenants->isNotEmpty())
-                    <div class="followup-heading">Jatuh tempo 7 hari ke depan</div>
-                    @foreach($dueSoonTenants as $tenant)
-                        <div class="room-row"><div class="room-avatar">{{ substr($tenant->room->name, -2) }}</div><div class="room-info"><b>{{ $tenant->name }}</b><span>{{ $tenant->room->name }} · {{ $tenant->next_due_at->translatedFormat('d M Y') }}</span></div><span class="status warning"><i></i>Jatuh tempo</span></div>
-                    @endforeach
+            </article>
+            <article class="panel analytics-card"><div class="panel-heading"><div><h2>Pembayaran tepat waktu</h2><p>Penghuni dengan tanggal jatuh tempo tercatat</p></div></div>
+                @if($onTimePercent === null)<div class="empty-state compact"><b>Belum cukup data</b><p>KPI muncul setelah tanggal jatuh tempo dan pembayaran tercatat.</p></div>@else
+                    <div class="timeliness-summary"><strong>{{ $onTimePercent }}<small>%</small></strong><span>{{ $onTimeCount }} tepat waktu dari {{ $timelinessTotal }} pembayaran yang dapat dinilai</span></div>
+                    <div class="timeliness-bar" role="img" aria-label="{{ $onTimeCount }} pembayaran tepat waktu dan {{ $lateCount }} terlambat"><span class="timely" style="width: {{ $onTimePercent }}%"></span></div>
+                    <div class="chart-legend"><span><i class="legend-dot timely-dot"></i>Tepat waktu · {{ $onTimeCount }}</span><span><i class="legend-dot late-dot"></i>Terlambat · {{ $lateCount }}</span></div>
                 @endif
-                @if($endingContracts->isNotEmpty())
-                    <div class="followup-heading">Kontrak berakhir 30 hari ke depan</div>
-                    @foreach($endingContracts as $tenant)
-                        <div class="room-row"><div class="room-avatar">{{ substr($tenant->room->name, -2) }}</div><div class="room-info"><b>{{ $tenant->name }}</b><span>{{ $tenant->room->name }} · berakhir {{ $tenant->contract_ends_at->translatedFormat('d M Y') }}</span></div><span class="status warning"><i></i>Segera habis</span></div>
-                    @endforeach
+            </article>
+        </section>
+        @if($sourceStats->isNotEmpty())<p class="source-note">Sumber pembayaran periode ini: @foreach($sourceStats as $source){{ $source->sumber === 'sintetis' ? 'data sintetis' : 'data nyata' }} {{ $income ? number_format($source->nominal / $income * 100, 1, ',', '.') : '0' }}% dari pemasukan@unless($loop->last) · @endunless @endforeach</p>@endif
+
+        <div class="dashboard-grid">
+            <section class="panel room-panel" aria-labelledby="room-summary-title">
+                <div class="panel-heading"><div><h2 id="room-summary-title">Status kamar</h2><p>{{ $rooms->count() }} kamar · kondisi terkini</p></div><a class="text-link" href="{{ route('rooms.index') }}">Kelola kamar</a></div>
+                @if($rooms->isEmpty())<div class="empty-state compact"><b>Belum ada kamar</b><p>Tambahkan kamar untuk melihat statusnya di sini.</p><a class="button primary" href="{{ route('rooms.index') }}#form-kamar">Tambah kamar</a></div>@else
+                <div class="dashboard-room-carousel" data-dashboard-room-carousel>
+                    <div class="dashboard-room-viewport" data-dashboard-room-viewport tabindex="0" aria-label="Daftar kamar. Gunakan tombol panah kiri dan kanan untuk berpindah kolom.">
+                        <div class="dashboard-room-track" data-dashboard-room-track>
+                            @foreach($rooms->chunk(2) as $roomColumn)<div class="dashboard-room-column">@foreach($roomColumn as $room)<article class="dashboard-room-card"><div class="room-card-topline"><span class="room-avatar">{{ substr($room->name, -2) }}</span><span class="status {{ $room->active_tenants_count ? 'occupied' : 'available' }}"><i></i>{{ $room->active_tenants_count ? 'Terisi' : 'Tersedia' }}</span></div><b>{{ $room->name }}</b><span class="dashboard-room-tenant">{{ $room->tenants->first()?->name ?? 'Belum ada penghuni' }}</span><small>Rp {{ number_format($room->price, 0, ',', '.') }} / bulan</small></article>@endforeach</div>@endforeach
+                        </div>
+                    </div>
+                    <div class="dashboard-room-controls" data-dashboard-room-controls hidden><button class="icon-button" type="button" data-dashboard-room-prev aria-label="Geser kamar ke kiri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button class="icon-button" type="button" data-dashboard-room-next aria-label="Geser kamar ke kanan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+                </div>
                 @endif
-                <a class="text-link action-link" href="{{ route('payments.index') }}">Lihat pembayaran</a>
             </section>
 
-            <section class="panel payment-panel" aria-labelledby="recent-payments-title">
-                <div class="panel-heading"><div><h2 id="recent-payments-title">Pembayaran terbaru</h2><p>Catatan pembayaran paling baru.</p></div></div>
-                @forelse($payments as $payment)
-                    <div class="payment-row">
-                        <div class="payment-avatar">{{ strtoupper(substr($payment->tenant->name, 0, 1)) }}</div>
-                        <div class="payment-info"><b>{{ $payment->tenant->name }}</b><span>{{ $payment->tenant->room?->name ?? $payment->tenant->room_name ?? 'Kamar dihapus' }} · {{ $payment->paid_at->translatedFormat('d M Y') }}</span></div>
-                        <strong>Rp {{ number_format($payment->amount, 0, ',', '.') }}</strong>
-                    </div>
-                @empty
-                    <div class="empty-state compact"><b>Belum ada pembayaran</b><p>Pembayaran yang dicatat akan muncul di sini.</p><a href="{{ route('payments.index') }}#form-pembayaran" class="button primary">Catat pembayaran</a></div>
-                @endforelse
-            </section>
+            <div class="dashboard-side-stack">
+                <section class="panel action-panel" aria-labelledby="followup-title"><div class="panel-heading"><div><h2 id="followup-title">Tindak lanjut</h2><p>Per hari ini · pembayaran periode {{ now()->translatedFormat('F Y') }}</p></div></div>
+                    @if($unpaidTenants->isEmpty() && $dueSoonTenants->isEmpty() && $endingContracts->isEmpty())<div class="empty-state compact"><b>Tidak ada tindak lanjut</b><p>Tagihan dan kontrak penghuni aktif tidak membutuhkan perhatian saat ini.</p></div>@endif
+                    @if($unpaidTenants->isNotEmpty())<div class="followup-heading">Pembayaran belum tercatat · {{ $unpaidTenants->count() }}</div>@foreach($unpaidTenants as $tenant)<div class="room-row"><div class="room-avatar">{{ substr($tenant->room?->name ?? $tenant->room_name ?? '—', -2) }}</div><div class="room-info"><b>{{ $tenant->name }}</b><span>{{ $tenant->room?->name ?? $tenant->room_name ?? 'Kamar dihapus' }} · jatuh tempo tgl. {{ $tenant->due_day ?? '—' }}</span></div><span class="status {{ $tenant->due_day && now()->day > $tenant->due_day ? 'overdue' : 'info' }}"><i></i>{{ $tenant->due_day && now()->day > $tenant->due_day ? 'Terlambat' : 'Belum tercatat' }}</span></div>@endforeach @endif
+                    @if($dueSoonTenants->isNotEmpty())<div class="followup-heading">Jatuh tempo 7 hari ke depan</div>@foreach($dueSoonTenants as $tenant)<div class="room-row"><div class="room-avatar">{{ substr($tenant->room?->name ?? '—', -2) }}</div><div class="room-info"><b>{{ $tenant->name }}</b><span>{{ $tenant->room?->name ?? 'Kamar dihapus' }} · {{ $tenant->next_due_at->translatedFormat('d M Y') }}</span></div><span class="status warning"><i></i>Jatuh tempo</span></div>@endforeach @endif
+                    @if($endingContracts->isNotEmpty())<div class="followup-heading">Kontrak berakhir 30 hari ke depan</div>@foreach($endingContracts as $tenant)<div class="room-row"><div class="room-avatar">{{ substr($tenant->room?->name ?? '—', -2) }}</div><div class="room-info"><b>{{ $tenant->name }}</b><span>{{ $tenant->room?->name ?? 'Kamar dihapus' }} · {{ $tenant->contract_ends_at->translatedFormat('d M Y') }}</span></div><span class="status warning"><i></i>Segera habis</span></div>@endforeach @endif
+                    <a class="text-link action-link" href="{{ route('payments.index') }}">Lihat pembayaran</a>
+                </section>
+                <section class="panel payment-panel" aria-labelledby="recent-payments-title"><div class="panel-heading"><div><h2 id="recent-payments-title">Pembayaran terbaru</h2><p>Periode {{ \Carbon\Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y') }}</p></div></div>
+                    @forelse($payments as $payment)<div class="payment-row"><div class="payment-avatar">{{ strtoupper(substr($payment->tenant_name ?: $payment->tenant?->name ?? 'P', 0, 1)) }}</div><div class="payment-info"><b>{{ $payment->tenant_name ?: $payment->tenant?->name ?? 'Penghuni dihapus' }}</b><span>{{ $payment->room_name ?: $payment->tenant?->room?->name ?? $payment->tenant?->room_name ?? 'Kamar dihapus' }} · {{ $payment->paid_at->translatedFormat('d M Y') }} · {{ $payment->source === 'sintetis' ? 'Data sintetis' : 'Data nyata' }}</span></div><strong>Rp {{ number_format($payment->amount, 0, ',', '.') }}</strong></div>@empty<div class="empty-state compact"><b>Belum ada pembayaran</b><p>Catatan untuk periode ini akan muncul di sini.</p><a href="{{ route('payments.index') }}#form-pembayaran" class="button primary">Catat pembayaran</a></div>@endforelse
+                    <a class="text-link action-link" href="{{ route('payments.index', ['period' => $period]) }}">Lihat riwayat pembayaran</a>
+                </section>
+            </div>
         </div>
-    </div>
+    @endif
+@endsection
+
+@section('scripts')
+    <script>
+        (() => {
+            const carousel = document.querySelector('[data-dashboard-room-carousel]');
+            if (!carousel) return;
+            const viewport = carousel.querySelector('[data-dashboard-room-viewport]');
+            const track = carousel.querySelector('[data-dashboard-room-track]');
+            const columns = [...track.children];
+            const controls = carousel.querySelector('[data-dashboard-room-controls]');
+            const previous = carousel.querySelector('[data-dashboard-room-prev]');
+            const next = carousel.querySelector('[data-dashboard-room-next]');
+            let index = 0, visible = 3, step = 0;
+            const update = () => {
+                visible = innerWidth <= 767 ? 1 : innerWidth <= 1100 ? 2 : 3;
+                const gap = 12;
+                const columnWidth = columns.length ? (viewport.clientWidth - gap * (visible - 1)) / visible : 0;
+                carousel.style.setProperty('--dashboard-column-width', `${columnWidth}px`);
+                step = columnWidth + gap;
+                const last = Math.max(0, columns.length - visible);
+                index = Math.min(index, last);
+                controls.hidden = last === 0;
+                track.style.transform = `translate3d(${-index * step}px,0,0)`;
+                previous.disabled = index === 0;
+                next.disabled = index === last;
+                carousel.classList.toggle('has-overflow', last > 0);
+            };
+            previous.addEventListener('click', () => { index = Math.max(0, index - 1); update(); });
+            next.addEventListener('click', () => { index = Math.min(columns.length - visible, index + 1); update(); });
+            viewport.addEventListener('keydown', event => {
+                if (event.key === 'ArrowLeft') { event.preventDefault(); previous.click(); }
+                if (event.key === 'ArrowRight') { event.preventDefault(); next.click(); }
+            });
+            new ResizeObserver(update).observe(viewport);
+            window.addEventListener('resize', update);
+            update();
+        })();
+    </script>
 @endsection

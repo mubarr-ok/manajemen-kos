@@ -90,7 +90,12 @@ class PaymentController extends Controller
                 throw ValidationException::withMessages(['period' => 'Pembayaran penghuni ini untuk periode tersebut sudah tercatat.']);
             }
 
-            Payment::create($data);
+            Payment::create([
+                ...$data,
+                'source' => 'nyata',
+                'tenant_name' => $tenant->name,
+                'room_name' => $tenant->room->name,
+            ]);
         });
 
         return back()->with('success', 'Pembayaran dicatat.');
