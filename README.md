@@ -33,9 +33,9 @@ KosKita membantu pemilik kos melihat kondisi operasional harian tanpa berpindah-
 | **Dashboard** | Filter periode dan kamar, pantau pemasukan, okupansi, sewa belum tercatat, tren enam bulan, ketepatan pembayaran, serta tindak lanjut. |
 | **Data kamar** | Tambah, ubah, dan hapus kamar kosong; lihat harga, catatan, serta status tiap kamar. |
 | **Penghuni kos** | Kelola data penghuni, alihkan kamar, dan simpan riwayat saat penghuni pindah. |
-| **Pembayaran** | Catat nominal secara manual, cari dan filter riwayat, lalu urutkan sesuai kebutuhan. |
+| **Pembayaran** | Catat nominal secara manual, cari dan filter riwayat, urutkan catatan, atau impor transaksi melalui tombol di halaman Pembayaran. |
 | **Simulasi** | Uji stress okupansi/biaya, kenaikan tarif, dan renovasi dari data operasional KosKita; simpan, bandingkan, dan ekspor skenario. |
-| **Impor** | Unggah CSV/XLSX, tinjau setiap baris, lalu konfirmasi sebelum transaksi ditambahkan. |
+| **Data kompetitor** | Unggah snapshot kompetitor CSV atau Excel pada halaman Simulasi. Tarif dan ketersediaan AC dipakai sebagai pembanding skenario kenaikan harga. |
 | **Akses pemilik** | Login terlindungi; pembuatan akun melalui perintah Artisan, tanpa pendaftaran publik. |
 
 Dashboard memakai data warehouse sederhana untuk tren dan KPI; ETL juga dapat dijalankan harian. Tampilan mendukung tema terang dan gelap. Pada ponsel, navigasi dibuka melalui menu samping.
@@ -104,9 +104,21 @@ Buka [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
 Untuk memperbarui data warehouse secara manual, jalankan `php artisan dw:refresh`. Aplikasi juga menjadwalkan pembaruan harian; lingkungan produksi perlu menjalankan Laravel Scheduler (`php artisan schedule:work` untuk pengembangan, atau cron scheduler di server).
 
-### Simulasi
+### Simulasi dan data baseline
 
-Simulasi memakai kamar, penghuni, tarif kontrak, dan keputusan kontrak di aplikasi. Lengkapi tipe AC/kamar mandi pada Data kamar, catat tarif serta durasi di Data penghuni, lalu buka **Simulasi → Status data** untuk memasukkan profil biaya awal. Setiap perubahan biaya menyimpan versi baru agar skenario lama tetap dapat ditelusuri. Data sintetis di `tests/Fixtures` hanya dipakai untuk pengujian; workbook contoh tidak menjadi baseline produksi.
+Simulasi memakai kamar, penghuni, kontrak, dan biaya dari aplikasi. Lengkapi tipe AC dan kamar mandi pada halaman Kamar, catat data sewa penghuni, lalu buka **Simulasi → Status data** untuk melengkapi profil biaya. Perubahan profil biaya menyimpan versi baru agar skenario lama tetap dapat ditelusuri.
+
+Untuk mengisi baseline yang belum ada dari workbook operasional, jalankan setelah migrasi:
+
+```sh
+php artisan kos:import-baseline /path/ke/dataset-kos.xlsx
+```
+
+Workbook perlu memiliki sheet `Kamar`, `Kontrak_Penghuni`, `Biaya_Tetap`, dan `Biaya_Variabel`. Impor menambahkan kamar yang belum terdaftar dan melengkapi atribut kamar yang kosong tanpa mengganti nilai yang sudah ada. Kontrak masa depan dan kontrak yang bertabrakan dengan masa tinggal penghuni aplikasi dilewati. Riwayat kontrak anonim disimpan memakai kode penghuni dari workbook. Profil biaya dari workbook hanya dimasukkan jika belum ada profil biaya tersimpan.
+
+Pada halaman **Simulasi**, bagian **Data kompetitor** menyediakan template CSV dan unggah CSV/XLSX. CSV menggunakan kolom `nama_kos`, `harga_bulanan`, `ada_ac`, dan opsional `jarak_km`. Untuk Excel, gunakan sheet `Kompetitor_3km` dengan kolom wajib `nama_kos`, `harga_bulanan`, dan `ada_ac`. Setiap unggahan menjadi snapshot pembanding terbaru; unggahan yang sama tidak menggandakan data.
+
+Impor pembayaran tersedia dari tombol **Impor pembayaran** di halaman Pembayaran. Unggah template CSV/XLSX, periksa baris dan alasan validasinya, lalu konfirmasi untuk menambah transaksi.
 
 Lihat [model simulasi](docs/SIMULASI-MODEL.md) untuk sumber data, rumus, asumsi, dan batasan yang masih berlaku.
 
