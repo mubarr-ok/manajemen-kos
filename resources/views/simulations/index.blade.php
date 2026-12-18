@@ -770,5 +770,6 @@
                 syncCompareBoxes();
             }
         })();
-    </script>
+
+</script>
 @endsection
