@@ -60,12 +60,9 @@
                 <a class="nav-link {{ request()->routeIs('simulations.*') ? 'active' : '' }}" href="{{ route('simulations.index') }}" aria-label="Simulasi" title="Simulasi" @if(request()->routeIs('simulations.*')) aria-current="page" @endif>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/></svg><span>Simulasi</span>
                 </a>
-                <a class="nav-link {{ request()->routeIs('imports.*') ? 'active' : '' }}" href="{{ route('imports.index') }}" aria-label="Impor data" title="Impor data" @if(request()->routeIs('imports.*')) aria-current="page" @endif>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 14v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/></svg><span>Impor data</span>
-                </a>
             </nav>
             <div class="sidebar-logout-area">
-                <button class="nav-link sidebar-logout-trigger" type="button" aria-label="Keluar" title="Keluar" aria-haspopup="dialog" aria-controls="logout-confirm-dialog" onclick="document.getElementById('logout-confirm-dialog').showModal()">
+                <button class="nav-link sidebar-logout-trigger" type="button" data-logout-trigger aria-label="Keluar" title="Keluar" aria-haspopup="dialog" aria-controls="logout-confirm-dialog">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg><span>Keluar</span>
                 </button>
             </div>
@@ -103,11 +100,6 @@
 
     </div>
     <div class="sidebar-scrim" data-mobile-menu-scrim aria-hidden="true" hidden></div>
-    <div class="mobile-logout-float">
-        <button class="nav-link sidebar-logout-trigger" type="button" aria-label="Keluar" title="Keluar" aria-haspopup="dialog" aria-controls="logout-confirm-dialog">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg><span>Keluar</span>
-        </button>
-    </div>
 
     <script>
         const themeButton = document.getElementById('theme-toggle');
@@ -505,9 +497,9 @@
         const mobileMenuScrim = document.querySelector('[data-mobile-menu-scrim]');
         const mobileMenuMedia = matchMedia('(max-width: 767px)');
         const mobileMenuLinks = [...(mobileSidebar?.querySelectorAll('a[href]') || [])];
-        const mobileLogoutFloat = document.querySelector('.mobile-logout-float');
-        const mobileLogoutTrigger = mobileLogoutFloat?.querySelector('button');
+        const logoutTriggers = [...document.querySelectorAll('[data-logout-trigger]')];
         const logoutConfirmDialog = document.getElementById('logout-confirm-dialog');
+        let lastLogoutTrigger = null;
         const topbar = document.querySelector('.topbar');
         const mainArea = document.querySelector('.main-area');
         const closeMobileMenu = (restoreFocus = false) => {
@@ -546,12 +538,14 @@
             mobileSidebar.setAttribute('aria-hidden', String(mobileMenuMedia.matches));
         };
         mobileMenuToggle?.addEventListener('click', () => mobileSidebar?.classList.contains('is-open') ? closeMobileMenu(true) : openMobileMenu());
-        mobileLogoutTrigger?.addEventListener('click', () => {
-            closeMobileMenu();
+        logoutTriggers.forEach((trigger) => trigger.addEventListener('click', () => {
+            lastLogoutTrigger = trigger;
+            if (mobileMenuMedia.matches) closeMobileMenu();
             logoutConfirmDialog?.showModal();
-        });
+        }));
         logoutConfirmDialog?.addEventListener('close', () => {
             if (mobileMenuMedia.matches) mobileMenuToggle?.focus();
+            else lastLogoutTrigger?.focus();
         });
         mobileMenuClose?.addEventListener('click', () => closeMobileMenu(true));
         mobileMenuScrim?.addEventListener('click', () => closeMobileMenu(true));
@@ -566,7 +560,7 @@
                 return;
             }
             if (event.key !== 'Tab') return;
-            const focusable = [...(mobileSidebar?.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])') || []), mobileLogoutTrigger].filter((item) => item && !item.inert && item.getClientRects().length);
+            const focusable = [...(mobileSidebar?.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])') || [])].filter((item) => item && !item.inert && item.getClientRects().length);
             if (event.shiftKey && document.activeElement === focusable[0]) {
                 event.preventDefault();
                 focusable.at(-1)?.focus();

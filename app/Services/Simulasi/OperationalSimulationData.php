@@ -30,10 +30,10 @@ class OperationalSimulationData
         if ($contracts->isNotEmpty()) {
             foreach ($contracts as $contract) {
                 if(!$contract->room_id)continue;
-                $coveredTenants[$contract->tenant_id]=true;
+                if ($contract->tenant_id !== null) $coveredTenants[$contract->tenant_id]=true;
                 $contractRows[] = ['row_number'=>$contract->id,'data'=>[
                     'id_kontrak'=>(string)$contract->id,'id_kamar'=>(string)$contract->room_id,
-                    'id_penghuni'=>(string)$contract->tenant_id,'tgl_mulai'=>$contract->started_at,
+                    'id_penghuni'=>(string)($contract->tenant_id ?? $contract->tenant_code ?? $contract->imported_code),'tgl_mulai'=>$contract->started_at,
                     'tgl_selesai'=>$contract->ends_at ?? '9999-12-31','durasi_bln'=>$contract->duration_months ?? 12,
                     'tarif_per_bulan'=>(int)$contract->monthly_rent,'keputusan'=>$contract->decision,
                     'jenis_kontrak'=>$contract->kind,'tipe_kamar'=>$rooms->firstWhere('id',(int)$contract->room_id)?->ac_type ?? '',
@@ -55,6 +55,13 @@ class OperationalSimulationData
         }
 
         $profile = DB::table('sim_cost_profiles')->whereDate('effective_at','<=',$now->toDateString())->orderByDesc('version')->first();
+        $competitorDataset = DB::table('sim_datasets')->whereIn('source', ['kompetitor', 'riil'])
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('sim_records')->whereColumn('sim_records.sim_dataset_id', 'sim_datasets.id')->where('sheet', 'Kompetitor_3km'))
+            ->orderByRaw("CASE WHEN source = 'kompetitor' THEN 0 ELSE 1 END")
+            ->orderByDesc('imported_at')->first();
+        $competitors = $competitorDataset
+            ? DB::table('sim_records')->where('sim_dataset_id', $competitorDataset->id)->where('sheet', 'Kompetitor_3km')->orderBy('row_number')->get()->map(fn ($row) => ['row_number' => $row->row_number, 'data' => (array) json_decode($row->data, true)])->all()
+            : [];
         $fixed = $profile ? (array)json_decode($profile->fixed_costs, true) : [];
         $variable = $profile ? (array)json_decode($profile->variable_costs, true) : [];
         $monthlyFixed = array_sum(array_map('intval', $fixed));
@@ -81,6 +88,6 @@ class OperationalSimulationData
         if (!$profile) $warnings[] = 'Profil biaya belum diisi; laba dan titik impas belum dapat dipercaya.';
         if ($contracts->isEmpty() && $tenants->count()) $warnings[] = 'Data awal kontrak penghuni masih terbatas; keputusan perpanjangan historis belum tercatat.';
 
-        return ['records'=>['Kamar'=>$roomRows,'Kontrak_Penghuni'=>$contractRows,'Biaya_Tetap'=>$monthly,'Biaya_Variabel'=>$monthlyVariable ?? [],'Kompetitor_3km'=>[],'Param_Skenario'=>[]], 'warnings'=>$warnings, 'profile'=>$profile, 'history_months'=>count($monthly)];
+        return ['records'=>['Kamar'=>$roomRows,'Kontrak_Penghuni'=>$contractRows,'Biaya_Tetap'=>$monthly,'Biaya_Variabel'=>$monthlyVariable ?? [],'Kompetitor_3km'=>$competitors,'Param_Skenario'=>[]], 'warnings'=>$warnings, 'profile'=>$profile, 'competitor_snapshot'=>$competitorDataset, 'history_months'=>count($monthly)];
     }
 }

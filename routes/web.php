@@ -31,6 +31,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/simulasi/hitung', [SimulationController::class, 'calculate'])->name('simulations.calculate');
     Route::post('/simulasi/simpan', [SimulationController::class, 'save'])->name('simulations.save');
     Route::get('/simulasi/data', [SimulationController::class, 'status'])->name('simulations.status');
+    Route::get('/simulasi/kompetitor/template', [SimulationController::class, 'competitorTemplate'])->name('simulations.competitors.template');
+    Route::post('/simulasi/kompetitor', [SimulationController::class, 'importCompetitors'])->name('simulations.competitors.import');
     Route::post('/simulasi/profil-biaya', [SimulationController::class, 'saveCostProfile'])->name('simulations.cost-profile');
     Route::get('/simulasi/{scenario}/ekspor', [SimulationController::class, 'exportCsv'])->whereNumber('scenario')->name('simulations.export');
     Route::get('/simulasi/{scenario}/ekspor/{format}', [SimulationController::class, 'export'])->whereNumber('scenario')->whereIn('format',['csv','xlsx'])->name('simulations.export.format');

@@ -6,7 +6,10 @@
             <h1>Pembayaran</h1>
             <p>Catat pembayaran sewa dan lihat riwayatnya.</p>
         </div>
-        <a href="#form-pembayaran" class="button accent">Catat pembayaran</a>
+        <div class="page-heading-actions">
+            <a href="{{ route('imports.index') }}" class="button outline">Impor pembayaran</a>
+            <a href="#form-pembayaran" class="button accent">Catat pembayaran</a>
+        </div>
     </div>
 
     <section class="panel payment-summary">

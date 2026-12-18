@@ -1,31 +1,136 @@
 @extends('layouts.app', ['title' => 'Kesiapan data simulasi'])
 
 @section('content')
-    <div class="page-heading"><div><h1>Kesiapan data simulasi</h1><p>Baseline mengambil data kamar dan penghuni yang tercatat di KosKita.</p></div><a class="button outline" href="{{ route('simulations.index') }}">Kembali ke simulasi</a></div>
-    @if(session('status'))<div class="notice success" role="status">{{ session('status') }}</div>@endif
-    @if($errors->any())<div class="notice danger" role="alert"><strong>Periksa kembali isian biaya.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
-    <section class="panel simulation-panel">
-        <div class="panel-heading"><div><h2>Status per kelompok data</h2><p>Keyakinan saat ini: <strong>{{ $readiness['confidence'] }}</strong> · {{ $readiness['months'] }} bulan riwayat · {{ $readiness['decided_contracts'] }} keputusan kontrak</p></div></div>
-        <div class="table-scroll"><table><thead><tr><th>Data</th><th>Status</th><th>Cakupan</th><th>Sumber</th></tr></thead><tbody>
-            @foreach($readiness['groups'] as $group)<tr><td>{{ $group['label'] }}</td><td><span class="status {{ $group['status']==='Siap'?'occupied':($group['status']==='Belum'?'overdue':'warning') }}"><i></i>{{ $group['status'] }}</span></td><td>{{ $group['detail'] }}</td><td>{{ $group['source'] }}</td></tr>@endforeach
-        </tbody></table></div>
-        @if($readiness['gaps'])<div class="notice danger"><strong>Data yang perlu dilengkapi</strong><ul>@foreach($readiness['gaps'] as $gap)<li>{{ $gap }}</li>@endforeach</ul><p><a href="{{ route('rooms.index') }}">Lengkapi data kamar</a> · <a href="{{ route('tenants.index') }}">Perbarui data penghuni</a></p></div>@endif
+    <div class="page-heading">
+        <div>
+            <h1>Kesiapan data simulasi</h1>
+            <p>Baseline mengambil data kamar, penghuni, dan kontrak yang tercatat di KosKita.</p>
+        </div>
+        <a class="button outline" href="{{ route('simulations.index') }}">Kembali ke simulasi</a>
+    </div>
+
+    @if(session('status'))
+        <div class="flash success" role="status" aria-live="polite">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+            <span>{{ session('status') }}</span>
+        </div>
+    @endif
+    @if($errors->any())
+        <div class="flash error" role="alert" aria-live="assertive">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3.5h.01"/></svg>
+            <div>
+                <strong>Periksa kembali isian biaya:</strong>
+                <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+            </div>
+        </div>
+    @endif
+
+    <section class="panel simulation-panel" aria-labelledby="readiness-groups-title">
+        @php
+            $confidenceBadge = match ($readiness['confidence']) {
+                'Tinggi' => 'occupied',
+                'Sedang' => 'warning',
+                default => 'overdue',
+            };
+        @endphp
+        <div class="panel-heading">
+            <div>
+                <div class="readiness-title-row">
+                    <h2 id="readiness-groups-title">Status per kelompok data</h2>
+                    <span class="status {{ $confidenceBadge }}"><i></i>Keyakinan {{ $readiness['confidence'] }}</span>
+                </div>
+                <p>{{ $readiness['months'] }} bulan riwayat · {{ $readiness['decided_contracts'] }} keputusan kontrak</p>
+            </div>
+        </div>
+
+        <div class="table-scroll">
+            <table class="sim-readiness-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Kelompok data</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Cakupan</th>
+                        <th scope="col">Sumber</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($readiness['groups'] as $group)
+                        <tr>
+                            <td data-label="Kelompok data"><b>{{ $group['label'] }}</b></td>
+                            <td data-label="Status">
+                                <span class="status {{ $group['status'] === 'Siap' ? 'occupied' : ($group['status'] === 'Belum' ? 'overdue' : 'warning') }}">
+                                    <i></i>{{ $group['status'] }}
+                                </span>
+                            </td>
+                            <td data-label="Cakupan">{{ $group['detail'] }}</td>
+                            <td data-label="Sumber"><span class="room-chip">{{ $group['source'] }}</span></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+
+        @if($readiness['gaps'])
+            <div class="flash error readiness-gaps-box" role="region" aria-label="Data yang perlu dilengkapi">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3.5h.01"/></svg>
+                <div class="readiness-gaps-content">
+                    <strong>Data yang perlu dilengkapi</strong>
+                    <ul>
+                        @foreach($readiness['gaps'] as $gap)
+                            <li>{{ $gap }}</li>
+                        @endforeach
+                    </ul>
+                    <div class="readiness-gap-links">
+                        <a class="text-link" href="{{ route('rooms.index') }}">Lengkapi data kamar</a>
+                        <a class="text-link" href="{{ route('tenants.index') }}">Perbarui data penghuni</a>
+                    </div>
+                </div>
+            </div>
+        @endif
     </section>
 
-    <section class="panel simulation-panel">
-        <div class="panel-heading"><div><h2>Profil biaya bulanan</h2><p>Profil ini menjadi asumsi biaya tetap dan biaya per kamar terisi. Menyimpan perubahan membuat versi baru; simulasi lama tetap tertaut pada hasil yang disimpannya.</p></div>@if($profile)<span class="assumption-label">Versi {{ $profile->version }} · {{ \Carbon\Carbon::parse($profile->effective_at)->translatedFormat('d M Y') }}</span>@endif</div>
+    <section class="panel simulation-panel" aria-labelledby="cost-profile-title">
+        <div class="panel-heading">
+            <div>
+                <h2 id="cost-profile-title">Profil biaya bulanan</h2>
+                <p>Menjadi asumsi biaya tetap dan biaya variabel per kamar terisi. Menyimpan perubahan membuat versi baru tanpa mengubah hasil simulasi lama.</p>
+            </div>
+            @if($profile)
+                <span class="assumption-label">Versi {{ $profile->version }} · {{ \Carbon\Carbon::parse($profile->effective_at)->translatedFormat('d M Y') }}</span>
+            @endif
+        </div>
+
         <form method="POST" action="{{ route('simulations.cost-profile') }}" class="form-grid">
             @csrf
-            <h3 class="span-two">Biaya tetap per bulan</h3>
-            @foreach(['gaji_penjaga'=>'Gaji penjaga','wifi'=>'Wi-Fi','sampah_keamanan'=>'Sampah dan keamanan','listrik_umum'=>'Listrik area umum','cadangan_perawatan'=>'Cadangan PBB dan perawatan'] as $key=>$label)
-                <label>{{ $label }}<div class="input-prefix"><span>Rp</span><input type="number" name="{{ $key }}" min="0" step="1" value="{{ old($key, (int)($profile ? (json_decode($profile->fixed_costs,true)[$key] ?? 0) : 0)) }}" required></div></label>
+            <h3 class="span-two cost-section-heading">Biaya tetap per bulan</h3>
+            @foreach(['gaji_penjaga' => 'Gaji penjaga', 'wifi' => 'Wi-Fi', 'sampah_keamanan' => 'Sampah dan keamanan', 'listrik_umum' => 'Listrik area umum', 'cadangan_perawatan' => 'Cadangan PBB dan perawatan'] as $key => $label)
+                <label>
+                    {{ $label }}
+                    <div class="input-prefix">
+                        <span>Rp</span>
+                        <input type="number" inputmode="numeric" name="{{ $key }}" min="0" step="1" value="{{ old($key, (int) ($profile ? (json_decode($profile->fixed_costs, true)[$key] ?? 0) : 0)) }}" required>
+                    </div>
+                </label>
             @endforeach
-            <h3 class="span-two">Biaya variabel per kamar terisi</h3>
-            @foreach(['listrik_ac'=>'Listrik kamar AC','listrik_nonac'=>'Listrik kamar Non-AC','air'=>'Air','laundry'=>'Laundry sprei','kebersihan'=>'Kebersihan'] as $key=>$label)
-                <label>{{ $label }}<div class="input-prefix"><span>Rp</span><input type="number" name="{{ $key }}" min="0" step="1" value="{{ old($key, (int)($profile ? (json_decode($profile->variable_costs,true)[$key] ?? 0) : 0)) }}" required></div></label>
+
+            <h3 class="span-two cost-section-heading">Biaya variabel per kamar terisi</h3>
+            @foreach(['listrik_ac' => 'Listrik kamar AC', 'listrik_nonac' => 'Listrik kamar Non-AC', 'air' => 'Air', 'laundry' => 'Laundry sprei', 'kebersihan' => 'Kebersihan'] as $key => $label)
+                <label>
+                    {{ $label }}
+                    <div class="input-prefix">
+                        <span>Rp</span>
+                        <input type="number" inputmode="numeric" name="{{ $key }}" min="0" step="1" value="{{ old($key, (int) ($profile ? (json_decode($profile->variable_costs, true)[$key] ?? 0) : 0)) }}" required>
+                    </div>
+                </label>
             @endforeach
-            <label>Tanggal berlaku<input type="date" name="effective_at" value="{{ old('effective_at', now('Asia/Jakarta')->toDateString()) }}" required></label>
-            <div class="span-two form-actions"><button class="button primary" type="submit">Simpan versi profil biaya</button></div>
+
+            <label>
+                Tanggal berlaku
+                <input type="date" name="effective_at" value="{{ old('effective_at', now('Asia/Jakarta')->toDateString()) }}" required>
+            </label>
+            <div class="span-two form-actions">
+                <button class="button primary" type="submit" data-loading-label="Menyimpan...">Simpan versi profil biaya</button>
+            </div>
         </form>
     </section>
 @endsection

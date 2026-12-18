@@ -3,7 +3,7 @@
 @section('content')
     <div class="page-heading dashboard-heading">
         <div><h1>Ringkasan kos</h1><p>Pantau pemasukan, kondisi kamar, dan pembayaran yang perlu ditindaklanjuti.</p></div>
-        <div class="dashboard-quick-actions"><a href="{{ route('simulations.index') }}" class="button outline">Jalankan simulasi</a><a href="{{ route('imports.index') }}" class="button secondary">Impor data</a><a href="{{ route('payments.index') }}#form-pembayaran" class="button primary">Catat pembayaran</a></div>
+        <div class="dashboard-quick-actions"><a href="{{ route('simulations.index') }}" class="button outline">Jalankan simulasi</a><a href="{{ route('payments.index') }}#form-pembayaran" class="button primary">Catat pembayaran</a></div>
     </div>
 
     <form class="dashboard-filters panel" method="GET" action="{{ route('dashboard') }}" aria-label="Filter dashboard">
@@ -33,7 +33,7 @@
     </form>
 
     @if($roomCount === 0 && $income === 0 && $rooms->isEmpty())
-        <section class="panel dashboard-no-data"><span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12M3 14h18"/></svg></span><h2>Data tidak ditemukan</h2><p>Belum ada catatan untuk filter periode dan kamar ini.</p><div><a class="button outline" href="{{ route('dashboard') }}">Reset filter</a><a class="button primary" href="{{ route('imports.index') }}">Impor data</a></div></section>
+        <section class="panel dashboard-no-data"><span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12M3 14h18"/></svg></span><h2>Data tidak ditemukan</h2><p>Belum ada catatan untuk filter periode dan kamar ini.</p><div><a class="button outline" href="{{ route('dashboard') }}">Reset filter</a><a class="button primary" href="{{ route('payments.index') }}">Buka pembayaran</a></div></section>
     @else
         <section class="stats-grid" aria-label="Metrik periode terpilih">
             <article class="stat-card stat-income"><div class="stat-top"><span>Pemasukan · {{ \Carbon\Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y') }}</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 14l4-4 3 3 6-7"/></svg></span></div><div class="stat-value stat-money">Rp {{ number_format($income, 0, ',', '.') }}</div><div class="stat-note">@if($lastMonthIncome > 0){{ $income >= $lastMonthIncome ? 'Naik' : 'Turun' }} {{ number_format(abs(($income - $lastMonthIncome) / $lastMonthIncome * 100), 1, ',', '.') }}% dibanding bulan lalu @else Belum ada pembanding bulan lalu @endif</div></article>
