@@ -1,16 +1,31 @@
-@extends('layouts.app', ['title' => 'Status data simulasi'])
+@extends('layouts.app', ['title' => 'Kesiapan data simulasi'])
 
 @section('content')
-    <div class="page-heading"><div><h1>Status data simulasi</h1><p>Riwayat impor disimpan terpisah dari data operasional kos.</p></div><a class="button outline" href="{{ route('simulations.index') }}">Kembali ke simulasi</a></div>
+    <div class="page-heading"><div><h1>Kesiapan data simulasi</h1><p>Baseline mengambil data kamar dan penghuni yang tercatat di KosKita.</p></div><a class="button outline" href="{{ route('simulations.index') }}">Kembali ke simulasi</a></div>
+    @if(session('status'))<div class="notice success" role="status">{{ session('status') }}</div>@endif
+    @if($errors->any())<div class="notice danger" role="alert"><strong>Periksa kembali isian biaya.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     <section class="panel simulation-panel">
-        @if($datasets->isNotEmpty())<form method="GET" action="{{ route('simulations.status') }}" class="baseline-period"><label for="dataset_id">Pilih dataset</label><select id="dataset_id" name="dataset_id" onchange="this.form.submit()">@foreach($datasets as $option)<option value="{{ $option->id }}" @selected($dataset?->id===$option->id)>{{ ucfirst($option->source) }} · {{ $option->filename }}</option>@endforeach</select></form>@endif
-        @if(!$dataset)
-            <h2>Belum ada dataset</h2><p>Jalankan <code>php artisan simulasi:import /path/dataset.xlsx</code>.</p>
-        @else
-            <div class="simulation-result"><div><span>Sumber</span><strong>{{ ucfirst($dataset->source) }}</strong><small>{{ $dataset->filename }}</small></div><div><span>Diimpor</span><strong>{{ \Carbon\Carbon::parse($dataset->imported_at)->timezone('Asia/Jakarta')->format('d M Y, H:i') }}</strong></div><div><span>Total baris</span><strong>{{ $dataset->row_count }}</strong></div><div><span>Checksum</span><strong>{{ substr($dataset->sha256,0,12) }}…</strong></div></div>
-            <h2>Baris per sheet</h2><div class="table-scroll"><table><thead><tr><th>Sheet</th><th>Jumlah baris</th></tr></thead><tbody>@foreach($counts as $count)<tr><td>{{ $count->sheet }}</td><td>{{ $count->total }}</td></tr>@endforeach</tbody></table></div>
-            <h2>Rentang historis</h2><div class="table-scroll"><table><thead><tr><th>Sheet biaya</th><th>Dari</th><th>Sampai</th></tr></thead><tbody>@foreach($monthRange as $sheet=>$range)@if($range)<tr><td>{{ $sheet }}</td><td>{{ \Carbon\Carbon::createFromFormat('!Y-m',$range['start'])->translatedFormat('M Y') }}</td><td>{{ \Carbon\Carbon::createFromFormat('!Y-m',$range['end'])->translatedFormat('M Y') }}</td></tr>@endif @endforeach</tbody></table></div>
-            @if($dataset->warnings)<h2>Peringatan kualitas</h2><ul>@foreach(json_decode($dataset->warnings,true) as $warning)<li>{{ $warning }}</li>@endforeach</ul>@endif
-        @endif
+        <div class="panel-heading"><div><h2>Status per kelompok data</h2><p>Keyakinan saat ini: <strong>{{ $readiness['confidence'] }}</strong> · {{ $readiness['months'] }} bulan riwayat · {{ $readiness['decided_contracts'] }} keputusan kontrak</p></div></div>
+        <div class="table-scroll"><table><thead><tr><th>Data</th><th>Status</th><th>Cakupan</th><th>Sumber</th></tr></thead><tbody>
+            @foreach($readiness['groups'] as $group)<tr><td>{{ $group['label'] }}</td><td><span class="status {{ $group['status']==='Siap'?'occupied':($group['status']==='Belum'?'overdue':'warning') }}"><i></i>{{ $group['status'] }}</span></td><td>{{ $group['detail'] }}</td><td>{{ $group['source'] }}</td></tr>@endforeach
+        </tbody></table></div>
+        @if($readiness['gaps'])<div class="notice danger"><strong>Data yang perlu dilengkapi</strong><ul>@foreach($readiness['gaps'] as $gap)<li>{{ $gap }}</li>@endforeach</ul><p><a href="{{ route('rooms.index') }}">Lengkapi data kamar</a> · <a href="{{ route('tenants.index') }}">Perbarui data penghuni</a></p></div>@endif
+    </section>
+
+    <section class="panel simulation-panel">
+        <div class="panel-heading"><div><h2>Profil biaya bulanan</h2><p>Profil ini menjadi asumsi biaya tetap dan biaya per kamar terisi. Menyimpan perubahan membuat versi baru; simulasi lama tetap tertaut pada hasil yang disimpannya.</p></div>@if($profile)<span class="assumption-label">Versi {{ $profile->version }} · {{ \Carbon\Carbon::parse($profile->effective_at)->translatedFormat('d M Y') }}</span>@endif</div>
+        <form method="POST" action="{{ route('simulations.cost-profile') }}" class="form-grid">
+            @csrf
+            <h3 class="span-two">Biaya tetap per bulan</h3>
+            @foreach(['gaji_penjaga'=>'Gaji penjaga','wifi'=>'Wi-Fi','sampah_keamanan'=>'Sampah dan keamanan','listrik_umum'=>'Listrik area umum','cadangan_perawatan'=>'Cadangan PBB dan perawatan'] as $key=>$label)
+                <label>{{ $label }}<div class="input-prefix"><span>Rp</span><input type="number" name="{{ $key }}" min="0" step="1" value="{{ old($key, (int)($profile ? (json_decode($profile->fixed_costs,true)[$key] ?? 0) : 0)) }}" required></div></label>
+            @endforeach
+            <h3 class="span-two">Biaya variabel per kamar terisi</h3>
+            @foreach(['listrik_ac'=>'Listrik kamar AC','listrik_nonac'=>'Listrik kamar Non-AC','air'=>'Air','laundry'=>'Laundry sprei','kebersihan'=>'Kebersihan'] as $key=>$label)
+                <label>{{ $label }}<div class="input-prefix"><span>Rp</span><input type="number" name="{{ $key }}" min="0" step="1" value="{{ old($key, (int)($profile ? (json_decode($profile->variable_costs,true)[$key] ?? 0) : 0)) }}" required></div></label>
+            @endforeach
+            <label>Tanggal berlaku<input type="date" name="effective_at" value="{{ old('effective_at', now('Asia/Jakarta')->toDateString()) }}" required></label>
+            <div class="span-two form-actions"><button class="button primary" type="submit">Simpan versi profil biaya</button></div>
+        </form>
     </section>
 @endsection

@@ -174,13 +174,13 @@ Format yang dipakai: rupiah dengan titik ribuan (`Rp 850.000`), tanggal singkat 
 ### Simulasi
 
 - Gunakan tiga tab: stress test, kenaikan harga, dan renovasi.
-- Tampilkan baseline historis dengan pemilih periode 3/6/12/24 bulan, lalu jelaskan sumber dan peringatan kualitas data.
+- Tampilkan baseline dari data kamar, penghuni, kontrak, dan biaya KosKita dengan pemilih periode 3/6/12/24 bulan. Tandai keyakinan dan arahkan pemilik ke data yang perlu dilengkapi.
 - Formulir menyebut satuan dan asal nilai asumsi. Parameter renovasi menunjukkan titik minimum, modus, dan maksimum yang dapat disunting.
 - Tampilkan laba, okupansi, margin, titik impas, proyeksi bulanan, rentang hasil, sensitivitas, serta asumsi yang membentuk hasil.
 - Grafik proyeksi membedakan baseline dan skenario dengan garis dan legenda yang tetap terbaca di tema gelap.
-- Skenario tersimpan dapat dipilih untuk dibandingkan (maksimal tiga) dan diekspor sebagai CSV.
-- Halaman status data menjelaskan sumber dataset, waktu impor, jumlah baris per sheet, serta peringatan kualitas.
-- Data simulasi berada di tabel terpisah; menjalankan simulasi tidak mengubah data kamar, penghuni, atau pembayaran operasional.
+- Skenario tersimpan dapat dibuka kembali, dibandingkan (maksimal tiga), dan diekspor sebagai CSV/XLSX.
+- Halaman Status data memperlihatkan kesiapan kamar, riwayat okupansi, keputusan kontrak, profil biaya, dan data kompetitor; sediakan tautan menuju formulir pelengkap.
+- Simulasi hanya membaca data operasional. Profil biaya dan skenario tersimpan sebagai versi terpisah; hitung skenario tidak mengubah kamar, penghuni, atau pembayaran.
 
 ### Impor data
 

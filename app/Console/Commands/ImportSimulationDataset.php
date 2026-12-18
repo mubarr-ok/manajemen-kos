@@ -8,8 +8,8 @@ use Throwable;
 
 class ImportSimulationDataset extends Command
 {
-    protected $signature = 'simulasi:import {path} {--fresh} {--source=riil}';
-    protected $description = 'Impor dataset simulasi kos dari workbook XLSX';
+    protected $signature = 'simulasi:import {path} {--fresh} {--source=sintetis}';
+    protected $description = 'Impor workbook uji simulasi; workbook ini bukan baseline operasional KosKita';
 
     public function handle(ImportDataset $importer): int
     {

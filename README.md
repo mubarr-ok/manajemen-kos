@@ -34,7 +34,7 @@ KosKita membantu pemilik kos melihat kondisi operasional harian tanpa berpindah-
 | **Data kamar** | Tambah, ubah, dan hapus kamar kosong; lihat harga, catatan, serta status tiap kamar. |
 | **Penghuni kos** | Kelola data penghuni, alihkan kamar, dan simpan riwayat saat penghuni pindah. |
 | **Pembayaran** | Catat nominal secara manual, cari dan filter riwayat, lalu urutkan sesuai kebutuhan. |
-| **Simulasi** | Uji stress okupansi/biaya, kenaikan tarif, dan renovasi dari dataset terpisah; simpan, bandingkan, dan ekspor skenario. |
+| **Simulasi** | Uji stress okupansi/biaya, kenaikan tarif, dan renovasi dari data operasional KosKita; simpan, bandingkan, dan ekspor skenario. |
 | **Impor** | Unggah CSV/XLSX, tinjau setiap baris, lalu konfirmasi sebelum transaksi ditambahkan. |
 | **Akses pemilik** | Login terlindungi; pembuatan akun melalui perintah Artisan, tanpa pendaftaran publik. |
 
@@ -104,15 +104,11 @@ Buka [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
 Untuk memperbarui data warehouse secara manual, jalankan `php artisan dw:refresh`. Aplikasi juga menjadwalkan pembaruan harian; lingkungan produksi perlu menjalankan Laravel Scheduler (`php artisan schedule:work` untuk pengembangan, atau cron scheduler di server).
 
-### Dataset simulasi
+### Simulasi
 
-Workbook simulasi disimpan terpisah dari tabel kamar, penghuni, dan pembayaran. Setelah migrasi, impor workbook dengan:
+Simulasi memakai kamar, penghuni, tarif kontrak, dan keputusan kontrak di aplikasi. Lengkapi tipe AC/kamar mandi pada Data kamar, catat tarif serta durasi di Data penghuni, lalu buka **Simulasi → Status data** untuk memasukkan profil biaya awal. Setiap perubahan biaya menyimpan versi baru agar skenario lama tetap dapat ditelusuri. Data sintetis di `tests/Fixtures` hanya dipakai untuk pengujian; workbook contoh tidak menjadi baseline produksi.
 
-```sh
-php artisan simulasi:import /path/ke/dataset_simulasi_kos.xlsx
-```
-
-Impor yang sama tidak menggandakan dataset. Untuk mengganti dataset aktif secara eksplisit, tambahkan `--fresh`; label dataset sintetis dapat ditetapkan dengan `--source=sintetis`. Lihat [model simulasi](docs/SIMULASI-MODEL.md) dan [catatan audit](docs/SIMULASI-AUDIT.md) untuk rumus, asumsi, batasan workbook, dan status pengujian.
+Lihat [model simulasi](docs/SIMULASI-MODEL.md) untuk sumber data, rumus, asumsi, dan batasan yang masih berlaku.
 
 > **Pengembangan UI:** jalankan `npm run dev` di terminal kedua agar perubahan CSS dimuat langsung. Perintah ini menggantikan `npm run build` selama proses pengembangan.
 
