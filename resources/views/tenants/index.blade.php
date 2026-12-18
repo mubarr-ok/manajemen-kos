@@ -66,6 +66,9 @@
                                             </label>
                                             <label>Mulai tinggal<input name="started_at" type="date" value="{{ $tenant->started_at->format('Y-m-d') }}" required></label>
                                             <label>Tanggal akhir kontrak<input name="contract_ends_at" type="date" value="{{ $tenant->contract_ends_at?->format('Y-m-d') }}"></label>
+                                            <label>Tarif sewa bulanan<div class="input-prefix"><span>Rp</span><input name="monthly_rent" type="number" min="0" value="{{ $tenant->monthly_rent ?? $tenant->room?->price ?? 0 }}"></div></label>
+                                            <label>Durasi kontrak (bulan)<input name="contract_duration_months" type="number" min="1" max="120" value="{{ $tenant->contract_duration_months }}"></label>
+                                            <label>Keputusan kontrak <small>Jika diperpanjang, isi tanggal mulai periode baru.</small><select name="renewal_decision"><option value="Belum diputuskan" @selected(($tenant->renewal_decision ?? 'Belum diputuskan')==='Belum diputuskan')>Belum diputuskan</option><option value="Belum jatuh tempo" @selected($tenant->renewal_decision==='Belum jatuh tempo')>Belum jatuh tempo</option><option value="Diperpanjang" @selected($tenant->renewal_decision==='Diperpanjang')>Diperpanjang</option><option value="Tidak diperpanjang" @selected($tenant->renewal_decision==='Tidak diperpanjang')>Tidak diperpanjang</option></select></label>
                                             <label>Tanggal jatuh tempo tiap bulan<input name="due_day" type="number" inputmode="numeric" min="1" max="28" value="{{ $tenant->due_day }}" required></label>
                                             <label>Tanggal pindah <small>Kosongkan jika masih tinggal</small><input name="moved_out_at" type="date" value="{{ $tenant->moved_out_at?->format('Y-m-d') }}"></label>
                                         </div>
@@ -109,6 +112,8 @@
                 </div>
             </label>
             <label>Tanggal mulai tinggal<input name="started_at" type="date" value="{{ old('started_at', now()->format('Y-m-d')) }}" required></label>
+            <label>Tarif sewa bulanan <small>Disalin sebagai tarif kontrak saat ini</small><div class="input-prefix"><span>Rp</span><input name="monthly_rent" type="number" min="0" value="{{ old('monthly_rent') }}" placeholder="Mengikuti tarif kamar"></div></label>
+            <label>Durasi kontrak (bulan) <small>(opsional)</small><input name="contract_duration_months" type="number" min="1" max="120" value="{{ old('contract_duration_months') }}"></label>
             <label>Tanggal jatuh tempo tiap bulan<input name="due_day" type="number" inputmode="numeric" min="1" max="28" value="{{ old('due_day', 5) }}" required></label>
             <label>Tanggal akhir kontrak <small>(opsional)</small><input name="contract_ends_at" type="date" value="{{ old('contract_ends_at') }}"></label>
             <div class="span-two form-actions"><button class="button primary">Simpan penghuni</button></div>

@@ -11,11 +11,11 @@ class Tenant extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['room_id', 'room_name', 'name', 'phone', 'email', 'started_at', 'moved_out_at', 'contract_ends_at', 'due_day'];
+    protected $fillable = ['room_id', 'room_name', 'name', 'phone', 'email', 'started_at', 'moved_out_at', 'contract_ends_at', 'due_day', 'monthly_rent', 'contract_duration_months', 'renewal_decision'];
 
     protected function casts(): array
     {
-        return ['started_at' => 'date', 'moved_out_at' => 'date', 'contract_ends_at' => 'date'];
+        return ['started_at' => 'date', 'moved_out_at' => 'date', 'contract_ends_at' => 'date', 'monthly_rent' => 'integer'];
     }
 
     public function room(): BelongsTo

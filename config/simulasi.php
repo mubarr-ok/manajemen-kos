@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'monte_carlo_iterations' => 1000,
+    'monte_carlo_iterations' => 2000,
     'projection_months' => 24,
     'maximum_rent_increase' => 0.20,
     'rent_increase_search_steps' => 40,

@@ -51,7 +51,7 @@
                                 <div class="dialog-heading">
                                     <div>
                                         <h2 id="edit-room-title-{{ $room->id }}">Edit {{ $room->name }}</h2>
-                                        <p>Ubah nama, harga, atau catatan kamar.</p>
+                            <p>Ubah tarif dan lengkapi atribut kamar untuk analisis.</p>
                                     </div>
                                     <button class="icon-button" type="button" aria-label="Tutup" onclick="this.closest('dialog').close()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
                                 </div>
@@ -61,6 +61,10 @@
                                 <label>Harga sewa per bulan
                                     <div class="input-prefix"><span>Rp</span><input name="price" type="number" inputmode="numeric" min="0" value="{{ $room->price }}" required></div>
                                 </label>
+                                <label>Tipe kamar<select name="ac_type"><option value="">Pilih tipe</option><option value="AC" @selected($room->ac_type==='AC')>AC</option><option value="Non-AC" @selected($room->ac_type==='Non-AC')>Non-AC</option></select></label>
+                                <label>Kamar mandi<select name="bathroom"><option value="">Pilih fasilitas</option><option value="Dalam" @selected($room->bathroom==='Dalam')>Dalam</option><option value="Luar" @selected($room->bathroom==='Luar')>Luar</option></select></label>
+                                <label>Luas kamar (m²)<input name="size_m2" type="number" min="0" step="0.1" value="{{ $room->size_m2 }}"></label>
+                                <label>Lantai<input name="floor" type="number" min="0" step="1" value="{{ $room->floor }}"></label>
                                 <label>Catatan kamar
                                     <textarea name="description" rows="3">{{ $room->description }}</textarea>
                                 </label>
@@ -102,6 +106,10 @@
             @csrf
             <label>Nama atau nomor kamar<input name="name" placeholder="Contoh: Kamar 01" value="{{ old('name') }}" required maxlength="30"></label>
             <label>Harga sewa per bulan<div class="input-prefix"><span>Rp</span><input name="price" type="number" inputmode="numeric" min="0" placeholder="850000" value="{{ old('price') }}" required></div></label>
+            <label>Tipe kamar<select name="ac_type"><option value="">Pilih tipe</option><option value="AC" @selected(old('ac_type')==='AC')>AC</option><option value="Non-AC" @selected(old('ac_type')==='Non-AC')>Non-AC</option></select></label>
+            <label>Kamar mandi<select name="bathroom"><option value="">Pilih fasilitas</option><option value="Dalam" @selected(old('bathroom')==='Dalam')>Dalam</option><option value="Luar" @selected(old('bathroom')==='Luar')>Luar</option></select></label>
+            <label>Luas kamar (m²)<input name="size_m2" type="number" min="0" step="0.1" value="{{ old('size_m2') }}"></label>
+            <label>Lantai<input name="floor" type="number" min="0" step="1" value="{{ old('floor') }}"></label>
             <label class="span-two">Catatan kamar <small>(opsional)</small><textarea name="description" rows="3" placeholder="Contoh: Kamar mandi dalam, lantai 2">{{ old('description') }}</textarea></label>
             <div class="span-two form-actions"><button class="button primary">Simpan kamar</button></div>
         </form>

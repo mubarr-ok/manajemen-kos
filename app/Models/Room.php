@@ -10,11 +10,11 @@ class Room extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'price', 'description'];
+    protected $fillable = ['name', 'price', 'description', 'ac_type', 'bathroom', 'size_m2', 'floor'];
 
     protected function casts(): array
     {
-        return ['price' => 'integer'];
+        return ['price' => 'integer', 'size_m2' => 'float'];
     }
 
     public function tenants(): HasMany

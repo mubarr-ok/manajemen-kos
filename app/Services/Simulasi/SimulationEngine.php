@@ -19,8 +19,14 @@ class SimulationEngine
             if (!$period) continue;
             $start = CarbonImmutable::parse($period.'-01')->startOfMonth();
             $end = $start->endOfMonth();
-            $active = array_values(array_filter($contracts, fn ($c) => ($c['tgl_mulai'] ?? '9999') <= $end->format('Y-m-d') && ($c['tgl_selesai'] ?? '0000') >= $start->format('Y-m-d')));
-            $occupied = count(array_unique(array_column($active, 'id_kamar')));
+            $active = [];
+            foreach ($contracts as $contract) {
+                if (($contract['tgl_mulai'] ?? '9999') > $end->format('Y-m-d') || ($contract['tgl_selesai'] ?? '0000') < $start->format('Y-m-d')) continue;
+                $roomId = $contract['id_kamar'] ?? null;
+                if ($roomId !== null && (!isset($active[$roomId]) || ($contract['tgl_mulai'] ?? '') > ($active[$roomId]['tgl_mulai'] ?? ''))) $active[$roomId] = $contract;
+            }
+            $active = array_values($active);
+            $occupied = count($active);
             $rent = array_sum(array_map(fn ($c) => (int) ($c['tarif_per_bulan'] ?? 0), $active));
             $var = collect($variable)->first(fn ($v) => str_starts_with((string) ($v['Bulan'] ?? ''), $period));
             $vCost = (int) ($var['Total biaya variabel'] ?? 0);
@@ -145,9 +151,15 @@ class SimulationEngine
         $last=$base['monthly']?end($base['monthly'])['month']:null; if(!$last)return [];
         $month=CarbonImmutable::parse($last.'-01'); $roomTypes=[];
         foreach($this->rows($records,'Kamar') as $room)$roomTypes[$room['id_kamar']]=$room['tipe']??'AC';
-        $cohorts=[];
+        $currentByRoom=[];
         foreach($this->rows($records,'Kontrak_Penghuni') as $contract) {
             if(($contract['tgl_mulai']??'')>$month->endOfMonth()->format('Y-m-d')||($contract['tgl_selesai']??'')<$month->startOfMonth()->format('Y-m-d'))continue;
+            $roomId=$contract['id_kamar']??null;
+            if($roomId===null||isset($currentByRoom[$roomId])&&($contract['tgl_mulai']??'')<=($currentByRoom[$roomId]['tgl_mulai']??''))continue;
+            $currentByRoom[$roomId]=$contract;
+        }
+        $cohorts=[];
+        foreach($currentByRoom as $contract) {
             $end=CarbonImmutable::parse(substr($contract['tgl_selesai'],0,7).'-01');
             $remaining=max(0,($end->year-$month->year)*12+$end->month-$month->month);
             $cohorts[]=['count'=>1.0,'rent'=>(int)$contract['tarif_per_bulan'],'segment'=>$roomTypes[$contract['id_kamar']]??$contract['tipe_kamar']??'AC','remaining'=>$remaining,'duration'=>max(1,(int)($contract['durasi_bln']??12))];

@@ -33,4 +33,16 @@ class SimulationEngineTest extends TestCase
         $renovation=$engine->renovation($base,[],['package'=>'kosmetik'],42,.08);
         self::assertSame($renovation,$engine->renovation($base,[],['package'=>'kosmetik'],42,.08));
     }
+
+    public function test_overlapping_room_contracts_are_counted_once_using_latest_start(): void
+    {
+        $records=$this->records(0);
+        $records['Kontrak_Penghuni']=[
+            ['data'=>['id_kamar'=>'R1','tgl_mulai'=>'2026-01-01','tgl_selesai'=>'2026-12-31','tarif_per_bulan'=>900000]],
+            ['data'=>['id_kamar'=>'R1','tgl_mulai'=>'2026-01-15','tgl_selesai'=>'2026-12-31','tarif_per_bulan'=>1100000]],
+        ];
+        $base=(new SimulationEngine())->baseline($records,3);
+        self::assertSame(1,$base['average_occupied']);
+        self::assertSame(1100000,$base['average_rent']);
+    }
 }
