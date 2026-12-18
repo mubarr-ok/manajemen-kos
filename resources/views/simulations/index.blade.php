@@ -25,6 +25,11 @@
             'tambah_ac' => 'Tambah AC',
             'tambah_kamar_mandi' => 'Tambah kamar mandi dalam',
         ];
+        $priceResponseRows = collect($records['Param_Skenario'] ?? [])
+            ->map(fn ($row) => $row['data']['cells'] ?? [])
+            ->filter(fn ($cells) => isset($cells[0]) && is_numeric($cells[0]))
+            ->sortBy(fn ($cells) => (float) $cells[0])
+            ->values();
     @endphp
 
     <div class="page-heading">
@@ -253,7 +258,7 @@
                 </label>
                 <label id="sim-response-label">
                     Respons penghuni
-                    <small>Estimasi elastisitas dari parameter skenario</small>
+                    <small>Pilih tingkat respons pada tabel parameter di bawah.</small>
                     <div class="select-menu" data-select-menu>
                         <select class="select-native" name="response" tabindex="-1" aria-hidden="true">
                             @foreach($responseLabels as $val => $text)
@@ -274,6 +279,29 @@
                         </div>
                     </div>
                 </label>
+                @if($priceResponseRows->isNotEmpty())
+                    <details class="span-two simulation-assumptions price-response-details">
+                        <summary>Parameter respons kenaikan tarif · {{ $parameterSnapshot->filename ?? 'snapshot impor' }}</summary>
+                        <p class="simulation-disclaimer">Nilai berikut adalah perubahan asumsi terhadap tingkat perpanjangan dan jumlah penghuni baru. Angka ini belum dikalibrasi dari riwayat kenaikan tarif kos.</p>
+                        <div class="table-scroll">
+                            <table class="sim-compare-table">
+                                <thead><tr><th scope="col">Kenaikan tarif</th><th scope="col">Perpanjangan · rendah</th><th scope="col">basis</th><th scope="col">tinggi</th><th scope="col">Penghuni baru · rendah</th><th scope="col">basis</th><th scope="col">tinggi</th></tr></thead>
+                                <tbody>
+                                    @foreach($priceResponseRows as $cells)
+                                        <tr>
+                                            <td data-label="Kenaikan tarif">{{ number_format((float) $cells[0] * 100, 1, ',', '.') }}%</td>
+                                            @foreach(range(1, 6) as $column)
+                                                <td data-label="{{ $column <= 3 ? 'Perpanjangan' : 'Penghuni baru' }}">{{ number_format((float) ($cells[$column] ?? 0) * 100, 1, ',', '.') }}%</td>
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
+                @else
+                    <p class="span-two simulation-disclaimer">Belum ada tabel respons harga yang diimpor. Simulasi memakai asumsi bawaan aplikasi.</p>
+                @endif
             @else
                 <div class="span-two form-grid cols-3 renovation-top-fields">
                     <label id="sim-room-label">
@@ -377,7 +405,7 @@
         </form>
     </section>
 
-    @isset($result)
+    @if(isset($result))
         <section class="panel simulation-panel" aria-live="polite" aria-labelledby="simulation-result-title">
             <div class="panel-heading">
                 <div>
@@ -489,8 +517,10 @@
                         <polyline class="baseline-line" points="{{ collect($result['baseline_projection'])->values()->map(fn($v, $i) => round(24 + $i * 600 / $pointCount) . ',' . round(130 - $v['revenue'] / $chartMax * 110))->implode(' ') }}" />
                         <polyline class="scenario-line" points="{{ collect($result['projection'])->values()->map(fn($v, $i) => round(24 + $i * 600 / $pointCount) . ',' . round(130 - $v['revenue'] / $chartMax * 110))->implode(' ') }}" />
                         @foreach($result['projection'] as $i => $line)
-                            @php($cx = round(24 + $i * 600 / $pointCount))
-                            @php($cy = round(130 - $line['revenue'] / $chartMax * 110))
+                            @php
+                                $cx = round(24 + $i * 600 / $pointCount);
+                                $cy = round(130 - $line['revenue'] / $chartMax * 110);
+                            @endphp
                             <text x="{{ $cx }}" y="152" text-anchor="middle" class="chart-axis-label">B{{ $i + 1 }}</text>
                             @if($loop->last)
                                 <circle cx="{{ $cx }}" cy="{{ $cy }}" r="4.5" class="scenario-dot" />
@@ -517,7 +547,9 @@
                         </thead>
                         <tbody>
                             @foreach($result['projection'] as $i => $line)
-                                @php($before = $result['baseline_projection'][$i])
+                                @php
+                                    $before = $result['baseline_projection'][$i];
+                                @endphp
                                 <tr>
                                     <td data-label="Bulan"><b>{{ $line['month'] }}</b></td>
                                     <td data-label="Okupansi">{{ number_format($line['occupancy'] * 100, 1, ',', '.') }}%</td>
@@ -617,7 +649,7 @@
                 <button class="button primary" type="submit" data-loading-label="Menyimpan...">Simpan skenario</button>
             </form>
         </section>
-    @endisset
+    @endif
 
     @if($saved->isNotEmpty())
         <section class="panel simulation-panel" aria-labelledby="saved-scenarios-title">
@@ -668,27 +700,27 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($compare as $item)
+                            @foreach($compare->values() as $scenarioRow)
                                 @php
-                                    $params = json_decode($item->parameters, true) ?: [];
-                                    $res = json_decode($item->results, true) ?: [];
+                                    $params = json_decode($scenarioRow->parameters, true) ?: [];
+                                    $res = json_decode($scenarioRow->results, true) ?: [];
                                 @endphp
                                 <tr>
-                                    <td data-label="Skenario"><b>{{ $item->name }}</b></td>
-                                    <td data-label="Jenis"><span class="room-chip">{{ $scenarioLabels[$item->type] ?? ucfirst($item->type) }}</span></td>
+                                    <td data-label="Skenario"><b>{{ $scenarioRow->name }}</b></td>
+                                    <td data-label="Jenis"><span class="room-chip">{{ $scenarioLabels[$scenarioRow->type] ?? ucfirst($scenarioRow->type) }}</span></td>
                                     <td data-label="Asumsi utama">
-                                        @if($item->type === 'stress')
+                                        @if($scenarioRow->type === 'stress')
                                             Okupansi -{{ $params['occupancy_drop'] ?? 0 }}% · Biaya tetap +{{ $params['fixed_increase'] ?? 0 }}% · Biaya var. +{{ $params['variable_increase'] ?? 0 }}%
-                                        @elseif($item->type === 'increase')
+                                        @elseif($scenarioRow->type === 'increase')
                                             Tarif +{{ $params['increase'] ?? 0 }}% · Segmen {{ $params['segment'] ?? 'semua' }} · Respons {{ $params['response'] ?? 'basis' }}
                                         @else
                                             Kamar {{ $params['room_id'] ?? '—' }} · Paket {{ $packageLabels[$params['package'] ?? 'kosmetik'] ?? ($params['package'] ?? '—') }} · Diskonto {{ $params['discount_rate'] ?? 0 }}%
                                         @endif
                                     </td>
                                     <td data-label="Ringkasan hasil">
-                                        @if($item->type === 'stress')
+                                        @if($scenarioRow->type === 'stress')
                                             Laba Rp {{ number_format((int) ($res['profit'] ?? 0), 0, ',', '.') }} · Margin {{ number_format((float) ($res['margin'] ?? 0) * 100, 1, ',', '.') }}%
-                                        @elseif($item->type === 'increase')
+                                        @elseif($scenarioRow->type === 'increase')
                                             Laba B12 Rp {{ number_format((int) ($res['projection'][11]['profit'] ?? 0), 0, ',', '.') }} · P50 Rp {{ number_format((int) ($res['range']['p50'] ?? 0), 0, ',', '.') }}
                                         @else
                                             Biaya Rp {{ number_format((int) ($res['cost'] ?? 0), 0, ',', '.') }} · +Rp {{ number_format((int) ($res['monthly_gain'] ?? 0), 0, ',', '.') }}/bln · Balik modal {{ isset($res['payback_months']) && $res['payback_months'] !== null ? number_format((float) $res['payback_months'], 1, ',', '.') . ' bln' : '—' }}

@@ -14,11 +14,11 @@
                 <tbody>
                     @forelse($tenants as $tenant)
                         <tr>
-                            <td><div class="table-person"><div class="payment-avatar" aria-hidden="true">{{ strtoupper(substr($tenant->name, 0, 1)) }}</div><b>{{ $tenant->name }}</b></div></td>
+                            <td><div class="table-person"><div class="payment-avatar" aria-hidden="true">{{ strtoupper(substr($tenant->name, 0, 1)) }}</div><span><b>{{ $tenant->name }}</b>@if($tenant->source === 'sintetis')<small class="cell-sub sample-data-label">Data contoh</small>@endif</span></div></td>
                             <td><span class="room-chip">{{ $tenant->room?->name ?? $tenant->room_name ?? 'Kamar dihapus' }}</span></td>
                             <td><span>{{ $tenant->phone }}</span>@if($tenant->email)<small class="cell-sub">{{ $tenant->email }}</small>@endif</td>
                             <td>{{ $tenant->started_at->translatedFormat('d M Y') }}</td>
-                            <td><span class="status {{ $tenant->moved_out_at ? 'left' : 'active' }}"><i></i>{{ $tenant->moved_out_at ? 'Sudah pindah' : 'Aktif' }}</span></td>
+                            <td><span class="status {{ $tenant->moved_out_at ? 'left' : 'active' }}"><i></i>{{ $tenant->moved_out_at ? 'Sudah pindah' : 'Aktif' }}</span>@if($tenant->source === 'sintetis')<small class="cell-sub sample-data-label">Contoh</small>@endif</td>
                             <td>
                                 <div class="action-group">
                                     <button class="icon-button" type="button" aria-label="Edit {{ $tenant->name }}" title="Edit" onclick="document.getElementById('edit-tenant-{{ $tenant->id }}').showModal()">

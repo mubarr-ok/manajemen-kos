@@ -56,7 +56,7 @@ class PaymentController extends Controller
 
         return view('payments.index', [
             'payments' => $paymentsQuery->paginate(10)->withQueryString(),
-            'tenants' => Tenant::whereNull('moved_out_at')->with('room')->orderBy('name')->get(),
+            'tenants' => Tenant::where('source', '!=', 'sintetis')->whereNull('moved_out_at')->with('room')->orderBy('name')->get(),
             'filterTenants' => Tenant::whereHas('payments')->orderBy('name')->get(),
             'filters' => $filters,
             'sort' => $sort,

@@ -252,6 +252,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--sand-100) 42%, transparent
 .table-person b { color: var(--ink); font-size: 13px; font-weight: 600; }
 .table-person .payment-avatar { width: 36px; height: 36px; }
 .cell-sub { display: block; margin-top: 3px; color: var(--text-muted); font-size: 12px; }
+.sample-data-label { width: fit-content; padding: 2px 7px; border-radius: 999px; background: var(--warning-bg); color: var(--warning); font-size: 10px; font-weight: 700; line-height: 1.4; }
 .room-chip { display: inline-flex; min-height: 28px; align-items: center; padding: 0 10px; border-radius: 8px; background: var(--mist-50); color: var(--espresso); font-size: 12px; font-weight: 500; }
 .action-group { display: flex; align-items: center; gap: 6px; }
 .action-group form { margin: 0; }

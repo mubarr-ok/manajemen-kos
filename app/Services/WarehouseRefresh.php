@@ -74,7 +74,7 @@ class WarehouseRefresh
                 }
 
                 $occupancyRows = 0;
-                $tenants = Tenant::get(['id', 'room_id', 'started_at', 'moved_out_at']);
+                $tenants = Tenant::where('source', '!=', 'sintetis')->get(['id', 'room_id', 'started_at', 'moved_out_at']);
                 $earliest = $tenants->min('started_at');
                 foreach (Payment::select('period')->distinct()->pluck('period') as $paymentPeriod) {
                     $candidate = CarbonImmutable::createFromFormat('!Y-m-d', $paymentPeriod.'-01');

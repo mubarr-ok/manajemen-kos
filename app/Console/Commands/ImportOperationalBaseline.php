@@ -57,7 +57,7 @@ class ImportOperationalBaseline extends Command
                     $roomIds[$code] = $room->id;
                 }
 
-                $tenure = Tenant::query()->get(['room_id', 'started_at', 'contract_ends_at', 'moved_out_at'])
+                $tenure = Tenant::query()->where('source', '!=', 'sintetis')->get(['room_id', 'started_at', 'contract_ends_at', 'moved_out_at'])
                     ->groupBy('room_id')->map(fn ($rows) => $rows->map(fn ($tenant) => [
                         CarbonImmutable::parse($tenant->started_at)->toDateString(),
                         ($tenant->contract_ends_at ?? $tenant->moved_out_at)?->toDateString(),

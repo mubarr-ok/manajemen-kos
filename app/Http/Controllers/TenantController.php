@@ -15,7 +15,7 @@ class TenantController extends Controller
     {
         return view('tenants.index', [
             'tenants' => Tenant::with('room')->latest()->paginate(10)->withQueryString(),
-            'activeTenantCount' => Tenant::whereNull('moved_out_at')->count(),
+            'activeTenantCount' => Tenant::where('source', '!=', 'sintetis')->whereNull('moved_out_at')->count(),
             'tenantCount' => Tenant::count(),
             'rooms' => Room::orderBy('name')->get(),
         ]);

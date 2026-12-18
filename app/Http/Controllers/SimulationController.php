@@ -33,9 +33,10 @@ class SimulationController extends Controller
         $compare = collect($request->query('compare', []))->take(3)->map(fn ($id) => $saved->firstWhere('id', (int) $id))->filter();
         $readiness = $this->readiness($data, $baseline);
         $competitorSnapshot = $data['competitor_snapshot'];
+        $parameterSnapshot = $data['parameter_snapshot'];
         $profile = $data['profile'];
         $result=$reopened?json_decode($reopened->results,true):null;$parameters=$reopenedParameters;
-        return view('simulations.index', compact('records','period','baseline','scenario','saved','compare','renovationDefaults','renovationOptions','readiness','profile','competitorSnapshot','result','parameters'));
+        return view('simulations.index', compact('records','period','baseline','scenario','saved','compare','renovationDefaults','renovationOptions','readiness','profile','competitorSnapshot','parameterSnapshot','result','parameters'));
     }
 
     public function calculate(Request $request, SimulationEngine $engine, OperationalSimulationData $operational)
@@ -62,12 +63,12 @@ class SimulationController extends Controller
             'increase'=>$engine->rentIncrease($base,$records,(float)($validated['increase']??0)/100,$validated['segment']??'semua',$validated['response']??'basis',$seed),
             'renovation'=>$engine->renovation($base,$records,$validated,$seed,(float)($validated['discount_rate']??0)/100),
         };
-        $readiness=$this->readiness($data,$base);$profile=$data['profile'];$competitorSnapshot=$data['competitor_snapshot'];
+        $readiness=$this->readiness($data,$base);$profile=$data['profile'];$competitorSnapshot=$data['competitor_snapshot'];$parameterSnapshot=$data['parameter_snapshot'];
         $result['confidence']=$readiness['confidence'];
-        $result['assumptions']=['sumber'=>'Aplikasi','keyakinan'=>$readiness['confidence'],...($result['assumptions']??[])];
+        $result['assumptions']=['sumber'=>'Data operasional aplikasi','respons_harga'=>$data['parameter_snapshot']?->filename ? 'Parameter impor: '.$data['parameter_snapshot']->filename.' (asumsi workbook)' : 'Asumsi bawaan aplikasi','keyakinan'=>$readiness['confidence'],...($result['assumptions']??[])];
         return view('simulations.index', ['records'=>$records,'period'=>$validated['period'],'baseline'=>$base,
             'scenario'=>$validated['scenario'],'saved'=>DB::table('sim_scenarios')->whereNull('sim_dataset_id')->latest()->limit(30)->get(),'compare'=>collect(),'renovationDefaults'=>$engine->renovationDefaults($records,$validated['package']??'kosmetik'),
-            'readiness'=>$readiness,'profile'=>$profile,'competitorSnapshot'=>$competitorSnapshot,
+            'readiness'=>$readiness,'profile'=>$profile,'competitorSnapshot'=>$competitorSnapshot,'parameterSnapshot'=>$parameterSnapshot,
             'renovationOptions'=>collect(array_keys(config('simulasi.renovation')))->mapWithKeys(fn($package)=>[$package=>$engine->renovationDefaults($records,$package)])->all(),
             'result'=>$result,'parameters'=>$validated]);
     }
@@ -190,11 +191,12 @@ class SimulationController extends Controller
         $decided = $contracts->whereIn('keputusan',['Diperpanjang','Tidak diperpanjang'])->count();
         $roomComplete = $rooms->filter(fn($row)=>!empty($row['data']['tipe'])&&!empty($row['data']['kamar_mandi']))->count();
         $months=(int)$data['history_months'];$profile=(bool)$data['profile'];
+        $responsePoints=collect($data['records']['Param_Skenario'] ?? [])->filter(fn($row)=>is_numeric($row['data']['cells'][0] ?? null))->count();
         $groups=[
             ['label'=>'Kamar dan tarif','ready'=>$rooms->count()>0&&$roomComplete===$rooms->count(),'partial'=>$roomComplete>0,'detail'=>$roomComplete.' dari '.$rooms->count().' kamar memiliki tipe dan kamar mandi','source'=>'Aplikasi'],
             ['label'=>'Riwayat okupansi','ready'=>$months>=6,'partial'=>$months>0,'detail'=>$months.' bulan dapat dihitung','source'=>'Aplikasi'],
             ['label'=>'Keputusan kontrak','ready'=>$decided>=10,'partial'=>$decided>0,'detail'=>$decided.' keputusan perpanjangan tercatat','source'=>'Aplikasi'],
-            ['label'=>'Respons harga','ready'=>false,'partial'=>false,'detail'=>'Belum terkalibrasi dari riwayat kenaikan tarif; parameter bawaan digunakan','source'=>'Asumsi bawaan'],
+            ['label'=>'Respons harga','ready'=>false,'partial'=>$responsePoints>0,'detail'=>$responsePoints ? $responsePoints.' titik kenaikan tarif tersedia dari parameter impor; masih berupa asumsi, belum dikalibrasi dari riwayat kos.':'Belum terkalibrasi dari riwayat kenaikan tarif; parameter bawaan digunakan','source'=>$responsePoints ? 'Impor Excel · asumsi' : 'Asumsi bawaan'],
             ['label'=>'Profil biaya','ready'=>$profile,'partial'=>false,'detail'=>$profile?'Profil v'.$data['profile']->version.' · berlaku sejak '.Carbon::parse($data['profile']->effective_at)->translatedFormat('d M Y'):'Belum diisi','source'=>$profile?'Input manual':'Belum ada'],
             ['label'=>'Data kompetitor','ready'=>count($data['records']['Kompetitor_3km'] ?? [])>0,'partial'=>false,'detail'=>count($data['records']['Kompetitor_3km'] ?? []).' listing pada snapshot terakhir','source'=>'Impor data'],
         ];

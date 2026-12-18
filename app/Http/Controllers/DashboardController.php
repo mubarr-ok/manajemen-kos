@@ -45,11 +45,11 @@ class DashboardController extends Controller
 
         // Follow-ups stay anchored to today even when the analytics period is changed.
         $activeTenants = Tenant::with(['room', 'payments' => fn ($q) => $q->where('period', now()->format('Y-m'))])
-            ->whereNull('moved_out_at')->get();
+            ->where('source', '!=', 'sintetis')->whereNull('moved_out_at')->get();
         $unpaidTenants = $activeTenants->filter(fn ($tenant) => !$tenant->payments->isNotEmpty())->values();
         $periodStart = CarbonImmutable::createFromFormat('!Y-m-d', $period.'-01');
         $periodEnd = $periodStart->endOfMonth();
-        $periodTenants = Tenant::whereDate('started_at', '<=', $periodEnd->toDateString())
+        $periodTenants = Tenant::where('source', '!=', 'sintetis')->whereDate('started_at', '<=', $periodEnd->toDateString())
             ->where(fn ($q) => $q->whereNull('moved_out_at')->orWhereDate('moved_out_at', '>=', $periodStart->toDateString()))
             ->when($roomId, fn ($q) => $q->where('room_id', $roomId))->with('room')->get();
         $paidTenantIds = Payment::whereIn('tenant_id', $periodTenants->pluck('id'))->where('period', $period)->pluck('tenant_id')->all();

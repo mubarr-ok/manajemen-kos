@@ -92,7 +92,7 @@
                     <tbody>
                         @forelse($payments as $payment)
                             <tr>
-                                <td><div class="table-person"><div class="payment-avatar">{{ strtoupper(substr($payment->tenant_name ?: $payment->tenant->name, 0, 1)) }}</div><b>{{ $payment->tenant_name ?: $payment->tenant->name }}</b></div></td>
+                                <td><div class="table-person"><div class="payment-avatar">{{ strtoupper(substr($payment->tenant_name ?: $payment->tenant->name, 0, 1)) }}</div><span><b>{{ $payment->tenant_name ?: $payment->tenant->name }}</b>@if($payment->source === 'sintetis')<small class="cell-sub sample-data-label">Data contoh</small>@endif</span></div></td>
                                 <td><span class="room-chip">{{ $payment->room_name ?: $payment->tenant->room?->name ?? $payment->tenant->room_name ?? 'Kamar dihapus' }}</span></td>
                                 <td>{{ \Carbon\Carbon::createFromFormat('Y-m', $payment->period)->translatedFormat('F Y') }}</td>
                                 <td>{{ $payment->paid_at->translatedFormat('d M Y') }}</td>
