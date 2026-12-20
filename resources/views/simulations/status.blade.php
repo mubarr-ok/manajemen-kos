@@ -4,7 +4,7 @@
     <div class="page-heading">
         <div>
             <h1>Kesiapan data simulasi</h1>
-            <p>Baseline mengambil data kamar, penghuni, dan kontrak yang tercatat di KosKita.</p>
+            <p>Simulasi menggunakan data kamar, penghuni, dan kontrak yang tercatat di KosKita.</p>
         </div>
         <a class="button outline" href="{{ route('simulations.index') }}">Kembali ke simulasi</a>
     </div>
@@ -36,10 +36,10 @@
         <div class="panel-heading">
             <div>
                 <div class="readiness-title-row">
-                    <h2 id="readiness-groups-title">Status per kelompok data</h2>
-                    <span class="status {{ $confidenceBadge }}"><i></i>Keyakinan {{ $readiness['confidence'] }}</span>
+                    <h2 id="readiness-groups-title">Kelengkapan data</h2>
+                    <span class="status {{ $confidenceBadge }}"><i></i>Keandalan perkiraan: {{ $readiness['confidence'] }}</span>
                 </div>
-                <p>{{ $readiness['months'] }} bulan riwayat · {{ $readiness['decided_contracts'] }} keputusan kontrak</p>
+                <p>{{ $readiness['months'] }} bulan riwayat · {{ $readiness['decided_contracts'] }} keputusan perpanjangan kontrak</p>
             </div>
         </div>
 
@@ -47,7 +47,7 @@
             <table class="sim-readiness-table">
                 <thead>
                     <tr>
-                        <th scope="col">Kelompok data</th>
+                        <th scope="col">Jenis data</th>
                         <th scope="col">Status</th>
                         <th scope="col">Cakupan</th>
                         <th scope="col">Sumber</th>
@@ -92,8 +92,8 @@
     <section class="panel simulation-panel" aria-labelledby="cost-profile-title">
         <div class="panel-heading">
             <div>
-                <h2 id="cost-profile-title">Profil biaya bulanan</h2>
-                <p>Menjadi asumsi biaya tetap dan biaya variabel per kamar terisi. Menyimpan perubahan membuat versi baru tanpa mengubah hasil simulasi lama.</p>
+                <h2 id="cost-profile-title">Rincian biaya bulanan</h2>
+                <p>Data ini dipakai untuk menghitung biaya tetap dan biaya tiap kamar terisi. Perubahan disimpan sebagai versi baru dan tidak mengubah hasil simulasi sebelumnya.</p>
             </div>
             @if($profile)
                 <span class="assumption-label">Versi {{ $profile->version }} · {{ \Carbon\Carbon::parse($profile->effective_at)->translatedFormat('d M Y') }}</span>
@@ -129,7 +129,7 @@
                 <input type="date" name="effective_at" value="{{ old('effective_at', now('Asia/Jakarta')->toDateString()) }}" required>
             </label>
             <div class="span-two form-actions">
-                <button class="button primary" type="submit" data-loading-label="Menyimpan...">Simpan versi profil biaya</button>
+                <button class="button primary" type="submit" data-loading-label="Menyimpan...">Simpan rincian biaya</button>
             </div>
         </form>
     </section>

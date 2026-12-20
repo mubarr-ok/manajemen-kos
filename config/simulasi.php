@@ -1,6 +1,8 @@
 <?php
 
 return [
+    // Skenario tersembunyi tetap tersedia di kode dan data lama; ubah daftar ini untuk menampilkannya kembali.
+    'visible_scenarios' => ['increase'],
     'monte_carlo_iterations' => 2000,
     'projection_months' => 24,
     'maximum_rent_increase' => 0.20,

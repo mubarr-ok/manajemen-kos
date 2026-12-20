@@ -2,7 +2,7 @@
 
 @section('content')
     @php
-        $scenarioLabels = ['stress' => 'Stress test', 'increase' => 'Kenaikan harga', 'renovation' => 'Renovasi'];
+        $scenarioLabels = ['stress' => 'Uji kondisi sulit', 'increase' => 'Kenaikan tarif', 'renovation' => 'Renovasi'];
         $confidenceBadge = match ($readiness['confidence']) {
             'Tinggi' => 'occupied',
             'Sedang' => 'warning',
@@ -17,7 +17,7 @@
         $selectedRoomId = old('room_id', $parameters['room_id'] ?? '');
         $selectedPackage = old('package', $parameters['package'] ?? 'kosmetik');
         $segmentLabels = ['semua' => 'Semua kamar', 'AC' => 'AC', 'Non-AC' => 'Non-AC'];
-        $responseLabels = ['rendah' => 'Rendah', 'basis' => 'Basis', 'tinggi' => 'Tinggi'];
+        $responseLabels = ['rendah' => 'Dampak kecil', 'basis' => 'Dampak sedang', 'tinggi' => 'Dampak besar'];
         $packageLabels = [
             'kosmetik' => 'Kosmetik',
             'sedang' => 'Sedang',
@@ -34,17 +34,20 @@
 
     <div class="page-heading">
         <div>
-            <h1>Simulasi keputusan</h1>
-            <p>Uji dampak perubahan sebelum diterapkan pada data operasional kos.</p>
+            <h1>Simulasi dampak</h1>
+            <p>Bandingkan hasil dari data kos dan asumsi yang Anda pilih. Hasilnya bukan rekomendasi.</p>
         </div>
         <a class="button outline" href="{{ route('simulations.status') }}">Status data simulasi</a>
     </div>
 
-    <nav class="simulation-tabs" aria-label="Pilih skenario">
-        @foreach($scenarioLabels as $key => $label)
-            <a href="{{ route('simulations.index', ['scenario' => $key, 'period' => $period]) }}" @class(['active' => $scenario === $key]) @if($scenario === $key) aria-current="page" @endif>{{ $label }}</a>
-        @endforeach
-    </nav>
+    @if(count(config('simulasi.visible_scenarios', ['increase'])) > 1)
+        <nav class="simulation-tabs" aria-label="Pilih skenario">
+            @foreach(config('simulasi.visible_scenarios', ['increase']) as $key)
+                <a href="{{ route('simulations.index', ['scenario' => $key, 'period' => $period]) }}" @class(['active' => $scenario === $key]) @if($scenario === $key) aria-current="page" @endif>{{ $scenarioLabels[$key] ?? ucfirst($key) }}</a>
+            @endforeach
+        </nav>
+    @endif
+    <p class="simulation-scope-note">Perhitungan memakai data KosKita dan asumsi yang Anda pilih. Hasil simulasi bukan rekomendasi atau jaminan pendapatan.</p>
 
     @if(session('status'))
         <div class="flash success" role="status" aria-live="polite">
@@ -67,9 +70,9 @@
             <div class="readiness-heading-copy">
                 <div class="readiness-title-row">
                     <h2 id="readiness-title">Kesiapan data simulasi</h2>
-                    <span class="status {{ $confidenceBadge }}"><i></i>Keyakinan {{ $readiness['confidence'] }}</span>
+                    <span class="status {{ $confidenceBadge }}"><i></i>Keandalan perkiraan: {{ $readiness['confidence'] }}</span>
                 </div>
-                <p>Baseline dihitung dari data operasional aplikasi. Skenario hanya memakai asumsi bawaan jika data belum tersedia.</p>
+                <p>Hasil awal dihitung dari data operasional aplikasi. Jika data belum tersedia, simulasi memakai perkiraan bawaan.</p>
             </div>
             <a class="button outline small" href="{{ route('simulations.status') }}">Lengkapi data</a>
         </div>
@@ -87,18 +90,18 @@
     <section class="panel simulation-panel competitor-import-panel" id="data-kompetitor" aria-labelledby="competitor-import-title">
         <div class="panel-heading">
             <div>
-                <h2 id="competitor-import-title">Data kompetitor</h2>
+                <h2 id="competitor-import-title">Data kos pembanding</h2>
                 @if($competitorSnapshot)
-                    <p>{{ count($records['Kompetitor_3km'] ?? []) }} listing dari {{ $competitorSnapshot->filename }} · diperbarui {{ \Carbon\Carbon::parse($competitorSnapshot->imported_at)->translatedFormat('d M Y') }}</p>
+                    <p>{{ count($records['Kompetitor_3km'] ?? []) }} data kos dari {{ $competitorSnapshot->filename }} · diperbarui {{ \Carbon\Carbon::parse($competitorSnapshot->imported_at)->translatedFormat('d M Y') }}</p>
                 @else
-                    <p>Unggah daftar kos pembanding untuk melihat posisi tarif pada skenario kenaikan harga.</p>
+                    <p>Unggah daftar kos lain di sekitar Anda untuk membandingkan tarif sewa.</p>
                 @endif
             </div>
             <a class="button outline small" href="{{ route('simulations.competitors.template') }}">Unduh template</a>
         </div>
         <form method="POST" action="{{ route('simulations.competitors.import') }}" enctype="multipart/form-data" class="import-upload-form">
             @csrf
-            <label>File kompetitor
+            <label>File kos pembanding
                 <input type="file" name="file" accept=".csv,.xlsx" required>
                 <small>Kolom wajib: nama_kos, harga_bulanan, ada_ac. Bisa CSV atau Excel dengan sheet Kompetitor_3km, maksimal 5 MB.</small>
                 @error('file')<small class="field-error">{{ $message }}</small>@enderror
@@ -110,8 +113,8 @@
     <section class="panel simulation-panel simulation-baseline" aria-labelledby="baseline-title">
         <div class="panel-heading">
             <div>
-                <h2 id="baseline-title">Baseline {{ $period }} bulan</h2>
-                <p>Riwayat okupansi dan tarif dari aplikasi, biaya dari profil aktif.</p>
+                <h2 id="baseline-title">Ringkasan {{ $period }} bulan terakhir</h2>
+                <p>Data keterisian kamar dan tarif dari aplikasi, serta biaya bulanan yang tersimpan.</p>
             </div>
             <form method="GET" action="{{ route('simulations.index') }}" class="baseline-period" data-auto-submit-form>
                 <input type="hidden" name="scenario" value="{{ $scenario }}">
@@ -128,7 +131,7 @@
                             <span id="baseline-period-value" data-select-value>{{ $period }} bulan</span>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                         </button>
-                        <div class="select-options" id="baseline-period-options" role="listbox" aria-label="Pilih periode baseline" popover="manual" hidden>
+                        <div class="select-options" id="baseline-period-options" role="listbox" aria-label="Pilih lama riwayat data" popover="manual" hidden>
                             @foreach([3, 6, 12, 24] as $months)
                                 <button class="select-option" type="button" role="option" data-value="{{ $months }}" aria-selected="{{ $period === $months ? 'true' : 'false' }}">
                                     <span class="option-copy"><span>{{ $months }} bulan</span></span>
@@ -143,7 +146,7 @@
 
         <div class="simulation-result cols-4">
             <div>
-                <span>Okupansi rata-rata</span>
+                <span>Rata-rata kamar terisi</span>
                 <strong>{{ number_format($baseline['occupancy'] * 100, 1, ',', '.') }}%</strong>
                 <small>{{ number_format($baseline['average_occupied'], 1, ',', '.') }} dari {{ $baseline['room_count'] }} kamar</small>
             </div>
@@ -153,12 +156,12 @@
                 <small>Margin {{ number_format($baseline['margin'] * 100, 1, ',', '.') }}%</small>
             </div>
             <div>
-                <span>Renewal rate</span>
+                <span>Perpanjangan kontrak</span>
                 <strong>{{ $baseline['renewal_rate'] === null ? '—' : number_format($baseline['renewal_rate'] * 100, 1, ',', '.') . '%' }}</strong>
-                <small>{{ $baseline['renewals'] }} dari {{ $baseline['due'] }} kontrak diputuskan</small>
+                        <small>{{ $baseline['renewals'] }} dari {{ $baseline['due'] }} kontrak diperpanjang</small>
             </div>
             <div>
-                <span>Titik impas okupansi</span>
+                <span>Kamar terisi agar tidak rugi</span>
                 <strong>{{ $baseline['break_even_occupancy'] === null ? '—' : number_format($baseline['break_even_occupancy'] * 100, 1, ',', '.') . '%' }}</strong>
                 <small>Tarif rata-rata Rp {{ number_format($baseline['average_rent'], 0, ',', '.') }}</small>
             </div>
@@ -180,7 +183,7 @@
                 <strong>{{ $baseline['average_vacancy_gap_days'] === null ? 'Belum ada data' : number_format($baseline['average_vacancy_gap_days'], 1, ',', '.') . ' hari' }}</strong>
             </div>
             <div>
-                <span>Renewal per bulan jatuh tempo</span>
+                <span>Kontrak diperpanjang menurut bulan jatuh tempo</span>
                 <strong>
                     @forelse($baseline['seasonal_renewal'] as $calendarMonth => $rate)
                         {{ \Carbon\Carbon::createFromFormat('!m', $calendarMonth)->translatedFormat('M') }} {{ $rate === null ? '—' : number_format($rate * 100, 0, ',', '.') . '%' }}@if(!$loop->last) · @endif
@@ -199,8 +202,8 @@
     <section class="panel simulation-panel" aria-labelledby="scenario-form-title">
         <div class="panel-heading">
             <div>
-                <h2 id="scenario-form-title">{{ ['stress' => 'Uji ketahanan (Stress test)', 'increase' => 'Uji kenaikan harga sewa', 'renovation' => 'Uji biaya renovasi'][$scenario] }}</h2>
-                <p>Simulasi hanya membaca histori dan tidak mengubah data kamar, penghuni, atau pembayaran.</p>
+                <h2 id="scenario-form-title">{{ ['stress' => 'Uji kondisi sulit', 'increase' => 'Uji kenaikan tarif sewa', 'renovation' => 'Uji biaya renovasi'][$scenario] }}</h2>
+                <p>Simulasi hanya membaca riwayat dan tidak mengubah data kamar, penghuni, atau pembayaran.</p>
             </div>
             <span class="assumption-label">Asumsi dapat diubah</span>
         </div>
@@ -213,8 +216,8 @@
 
             @if($scenario === 'stress')
                 <label>
-                    Okupansi turun (%)
-                    <small>Persentase penurunan dari baseline (0–100%)</small>
+                    Kamar terisi berkurang (%)
+                    <small>Perkiraan penurunan jumlah kamar terisi (0–100%)</small>
                     <input type="number" inputmode="decimal" name="occupancy_drop" min="0" max="100" step="0.1" value="{{ old('occupancy_drop', $parameters['occupancy_drop'] ?? 0) }}">
                 </label>
                 <label>
@@ -234,8 +237,8 @@
                     <input type="number" inputmode="decimal" name="increase" min="0" max="20" step="0.1" value="{{ old('increase', $parameters['increase'] ?? 5) }}">
                 </label>
                 <label id="sim-segment-label">
-                    Segmen kamar
-                    <small>Kamar di luar segmen mengikuti baseline</small>
+                    Jenis kamar
+                    <small>Jenis kamar lain mengikuti kondisi saat ini</small>
                     <div class="select-menu" data-select-menu>
                         <select class="select-native" name="segment" tabindex="-1" aria-hidden="true">
                             @foreach($segmentLabels as $val => $text)
@@ -246,7 +249,7 @@
                             <span id="sim-segment-value" data-select-value>{{ $segmentLabels[$selectedSegment] ?? 'Semua kamar' }}</span>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                         </button>
-                        <div class="select-options" id="sim-segment-options" role="listbox" aria-label="Pilih segmen kamar" popover="manual" hidden>
+                        <div class="select-options" id="sim-segment-options" role="listbox" aria-label="Pilih jenis kamar" popover="manual" hidden>
                             @foreach($segmentLabels as $val => $text)
                                 <button class="select-option" type="button" role="option" data-value="{{ $val }}" aria-selected="{{ $selectedSegment === $val ? 'true' : 'false' }}">
                                     <span class="option-copy"><span>{{ $text }}</span></span>
@@ -257,8 +260,8 @@
                     </div>
                 </label>
                 <label id="sim-response-label">
-                    Respons penghuni
-                    <small>Pilih tingkat respons pada tabel parameter di bawah.</small>
+                    Perkiraan reaksi penghuni
+                    <small>Pilih perkiraan pengaruh kenaikan tarif terhadap perpanjangan kontrak dan penghuni baru.</small>
                     <div class="select-menu" data-select-menu>
                         <select class="select-native" name="response" tabindex="-1" aria-hidden="true">
                             @foreach($responseLabels as $val => $text)
@@ -269,7 +272,7 @@
                             <span id="sim-response-value" data-select-value>{{ $responseLabels[$selectedResponse] ?? 'Basis' }}</span>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                         </button>
-                        <div class="select-options" id="sim-response-options" role="listbox" aria-label="Pilih respons penghuni" popover="manual" hidden>
+                        <div class="select-options" id="sim-response-options" role="listbox" aria-label="Pilih perkiraan reaksi penghuni" popover="manual" hidden>
                             @foreach($responseLabels as $val => $text)
                                 <button class="select-option" type="button" role="option" data-value="{{ $val }}" aria-selected="{{ $selectedResponse === $val ? 'true' : 'false' }}">
                                     <span class="option-copy"><span>{{ $text }}</span></span>
@@ -280,12 +283,12 @@
                     </div>
                 </label>
                 @if($priceResponseRows->isNotEmpty())
-                    <details class="span-two simulation-assumptions price-response-details">
-                        <summary>Parameter respons kenaikan tarif · {{ $parameterSnapshot->filename ?? 'snapshot impor' }}</summary>
-                        <p class="simulation-disclaimer">Nilai berikut adalah perubahan asumsi terhadap tingkat perpanjangan dan jumlah penghuni baru. Angka ini belum dikalibrasi dari riwayat kenaikan tarif kos.</p>
+                    <details class="span-two simulation-assumptions price-response-details" open>
+                        <summary>Perkiraan pengaruh kenaikan tarif · {{ $parameterSnapshot->filename ?? 'file yang diunggah' }}</summary>
+                        <p class="simulation-disclaimer">Angka ini adalah perkiraan, bukan catatan perilaku penghuni kos Anda. Perubahan perpanjangan kontrak ditulis dalam poin persentase; perubahan penghuni baru menunjukkan persentase perubahan jumlah orang per bulan.</p>
                         <div class="table-scroll">
                             <table class="sim-compare-table">
-                                <thead><tr><th scope="col">Kenaikan tarif</th><th scope="col">Perpanjangan · rendah</th><th scope="col">basis</th><th scope="col">tinggi</th><th scope="col">Penghuni baru · rendah</th><th scope="col">basis</th><th scope="col">tinggi</th></tr></thead>
+                                <thead><tr><th scope="col">Kenaikan tarif</th><th scope="col">Kontrak diperpanjang · dampak kecil</th><th scope="col">Kontrak diperpanjang · dampak sedang</th><th scope="col">Kontrak diperpanjang · dampak besar</th><th scope="col">Penghuni baru · dampak kecil</th><th scope="col">Penghuni baru · dampak sedang</th><th scope="col">Penghuni baru · dampak besar</th></tr></thead>
                                 <tbody>
                                     @foreach($priceResponseRows as $cells)
                                         <tr>
@@ -300,7 +303,7 @@
                         </div>
                     </details>
                 @else
-                    <p class="span-two simulation-disclaimer">Belum ada tabel respons harga yang diimpor. Simulasi memakai asumsi bawaan aplikasi.</p>
+                    <p class="span-two simulation-disclaimer">Belum ada data perkiraan reaksi penghuni. Simulasi memakai perkiraan bawaan aplikasi.</p>
                 @endif
             @else
                 <div class="span-two form-grid cols-3 renovation-top-fields">
@@ -334,7 +337,7 @@
                     </label>
                     <label id="sim-package-label">
                         Paket renovasi
-                        <small>Titik awal dari Param_Skenario; dapat disesuaikan</small>
+                        <small>Nilai awal dari data skenario; dapat disesuaikan</small>
                         <div class="select-menu" data-select-menu>
                             <select class="select-native" name="package" tabindex="-1" aria-hidden="true" data-renovation-package>
                                 @foreach($packageLabels as $value => $label)
@@ -356,8 +359,8 @@
                         </div>
                     </label>
                     <label>
-                        Tingkat diskonto tahunan (%)
-                        <small>Untuk perhitungan NPV 36 bulan</small>
+                        Perkiraan kenaikan nilai uang per tahun (%)
+                        <small>Dipakai untuk menghitung nilai renovasi selama 36 bulan</small>
                         <input type="number" inputmode="decimal" name="discount_rate" min="0" max="100" step="0.1" value="{{ old('discount_rate', $parameters['discount_rate'] ?? 8) }}">
                     </label>
                 </div>
@@ -371,7 +374,7 @@
                         <fieldset class="range-group" data-range-group="{{ $group }}">
                             <legend>
                                 <span>{{ $meta[0] }}</span>
-                                <small>{{ $meta[1] }} · minimum ≤ modus ≤ maksimum</small>
+                                <small>{{ $meta[1] }} · minimum ≤ kemungkinan terbesar ≤ maksimum</small>
                             </legend>
                             <div class="range-group-grid">
                                 @foreach(['min' => ['Minimum', 0], 'mode' => ['Modus (paling mungkin)', 1], 'max' => ['Maksimum', 2]] as $suffix => [$label, $position])
@@ -392,14 +395,14 @@
                                     </label>
                                 @endforeach
                             </div>
-                            <p class="field-error range-group-error" data-range-error hidden>Urutan {{ $meta[2] }} harus minimum ≤ modus ≤ maksimum.</p>
+                            <p class="field-error range-group-error" data-range-error hidden>Urutan {{ $meta[2] }} harus minimum ≤ kemungkinan terbesar ≤ maksimum.</p>
                         </fieldset>
                     @endforeach
                 </div>
             @endif
 
             <div class="span-two form-actions">
-                <a class="button outline" href="{{ route('simulations.index', ['scenario' => $scenario, 'period' => $period]) }}">Reset ke baseline</a>
+                <a class="button outline" href="{{ route('simulations.index', ['scenario' => $scenario, 'period' => $period]) }}">Kembalikan ke nilai awal</a>
                 <button class="button primary" type="submit" data-loading-label="Menghitung...">Hitung skenario</button>
             </div>
         </form>
@@ -410,9 +413,9 @@
             <div class="panel-heading">
                 <div>
                     <h2 id="simulation-result-title">Hasil simulasi · {{ $scenarioLabels[$scenario] ?? ucfirst($scenario) }}</h2>
-                    <p>Perkiraan berdasarkan baseline {{ $period }} bulan terakhir.</p>
+                    <p>Perkiraan berdasarkan data {{ $period }} bulan terakhir.</p>
                 </div>
-                <span class="assumption-label">Keyakinan {{ $result['confidence'] ?? $readiness['confidence'] }}</span>
+                <span class="assumption-label">Keandalan perkiraan: {{ $result['confidence'] ?? $readiness['confidence'] }}</span>
             </div>
 
             @if($scenario === 'stress')
@@ -423,9 +426,9 @@
                         <small>Pendapatan Rp {{ number_format($result['revenue'], 0, ',', '.') }}</small>
                     </div>
                     <div>
-                        <span>Selisih dari baseline</span>
+                        <span>Selisih dari kondisi saat ini</span>
                         <strong class="{{ $result['delta'] >= 0 ? 'result-positive' : 'result-negative' }}">{{ $result['delta'] >= 0 ? '+' : '−' }}Rp {{ number_format(abs($result['delta']), 0, ',', '.') }}</strong>
-                        <small>Dibanding baseline {{ $period }} bulan</small>
+                        <small>Dibandingkan dengan data {{ $period }} bulan terakhir</small>
                     </div>
                     <div>
                         <span>Margin laba</span>
@@ -433,18 +436,18 @@
                         <small>Dari total pendapatan skenario</small>
                     </div>
                     <div>
-                        <span>Kamar min. titik impas</span>
+                        <span>Jumlah kamar agar tidak rugi</span>
                         <strong>{{ $result['minimum_rooms_to_break_even'] ?? '—' }}</strong>
-                        <small>Kamar terisi untuk menutup biaya</small>
+                        <small>Jumlah kamar terisi untuk menutup biaya</small>
                     </div>
                 </div>
 
-                <h3>Sensitivitas okupansi dan biaya</h3>
+                <h3>Dampak perubahan jumlah kamar terisi dan biaya</h3>
                 <div class="table-scroll">
                     <table class="sim-sensitivity-table">
                         <thead>
                             <tr>
-                                <th scope="col">Okupansi turun</th>
+                                <th scope="col">Kamar terisi berkurang</th>
                                 <th scope="col">Biaya naik</th>
                                 <th scope="col">Laba perkiraan</th>
                             </tr>
@@ -452,7 +455,7 @@
                         <tbody>
                             @foreach($result['sensitivity'] as $line)
                                 <tr>
-                                    <td data-label="Okupansi turun">{{ number_format($line['occupancy_drop'] * 100, 0) }}%</td>
+                                    <td data-label="Kamar terisi berkurang">{{ number_format($line['occupancy_drop'] * 100, 0) }}%</td>
                                     <td data-label="Biaya naik">{{ number_format($line['cost_increase'] * 100, 0) }}%</td>
                                     <td data-label="Laba perkiraan"><b class="amount {{ $line['profit'] < 0 ? 'result-negative' : '' }}">Rp {{ number_format($line['profit'], 0, ',', '.') }}</b></td>
                                 </tr>
@@ -464,40 +467,43 @@
             @elseif($scenario === 'increase')
                 <div class="simulation-result cols-2">
                     <div>
-                        <span>Laba proyeksi bulan ke-12</span>
+                        <span>Perkiraan laba pada bulan ke-12</span>
                         <strong class="{{ ($result['projection'][11]['profit'] ?? 0) < 0 ? 'result-negative' : 'result-positive' }}">Rp {{ number_format($result['projection'][11]['profit'] ?? 0, 0, ',', '.') }}</strong>
                         <small>Tarif rencana rata-rata Rp {{ number_format($result['proposed_average_rent'], 0, ',', '.') }}/bulan</small>
                     </div>
                     <div>
                         <span>Kenaikan maks. tetap menguntungkan</span>
                         <strong>{{ $result['maximum_profitable_increase'] === null ? '—' : number_format($result['maximum_profitable_increase'] * 100, 1, ',', '.') . '%' }}</strong>
-                        <small>Batas kenaikan sebelum laba turun di bawah baseline</small>
+                        <small>Batas kenaikan sebelum laba lebih rendah dari kondisi saat ini</small>
                     </div>
                 </div>
 
-                <div class="simulation-submetrics cols-3" aria-label="Rentang hasil Monte Carlo">
+                <div class="simulation-submetrics cols-3" aria-label="Kisaran hasil dari simulasi berulang">
                     <div>
-                        <span>Rentang P10 (konservatif)</span>
+                        <span>Hasil rendah · P10</span>
                         <strong>Rp {{ number_format($result['range']['p10'], 0, ',', '.') }}</strong>
+                        <small>10% hasil simulasi berada di angka ini atau lebih rendah</small>
                     </div>
                     <div>
-                        <span>Median P50 (tengah)</span>
+                        <span>Hasil tengah · P50</span>
                         <strong>Rp {{ number_format($result['range']['p50'], 0, ',', '.') }}</strong>
+                        <small>Titik tengah dari seluruh hasil simulasi</small>
                     </div>
                     <div>
-                        <span>Rentang P90 (optimistis)</span>
+                        <span>Hasil tinggi · P90</span>
                         <strong>Rp {{ number_format($result['range']['p90'], 0, ',', '.') }}</strong>
+                        <small>90% hasil simulasi berada di angka ini atau lebih rendah</small>
                     </div>
                 </div>
 
                 <div class="simulation-callout">
-                    <strong>Pembanding pasar &amp; simulasi</strong>
+                    <strong>Perbandingan tarif kos sekitar</strong>
                     <p>
                         {{ $result['competitor']['warning'] ?? 'Harga pembanding tersedia.' }}
                         Tarif rencana: <b>Rp {{ number_format($result['proposed_average_rent'], 0, ',', '.') }}</b> ·
-                        Median kompetitor: <b>{{ $result['competitor']['median'] === null ? '—' : 'Rp ' . number_format($result['competitor']['median'], 0, ',', '.') }}</b> ·
-                        Kuartil Q1–Q3: <b>{{ $result['competitor']['q1'] === null ? '—' : 'Rp ' . number_format($result['competitor']['q1'], 0, ',', '.') }}–{{ $result['competitor']['q3'] === null ? '—' : 'Rp ' . number_format($result['competitor']['q3'], 0, ',', '.') }}</b> ·
-                        {{ $result['assumptions']['jumlah_iterasi'] }} iterasi Monte Carlo (seed {{ $result['assumptions']['seed'] }}).
+                        Tarif tengah kos pembanding: <b>{{ $result['competitor']['median'] === null ? '—' : 'Rp ' . number_format($result['competitor']['median'], 0, ',', '.') }}</b> ·
+                        Kisaran tarif tengah (25%–75%): <b>{{ $result['competitor']['q1'] === null ? '—' : 'Rp ' . number_format($result['competitor']['q1'], 0, ',', '.') }}–{{ $result['competitor']['q3'] === null ? '—' : 'Rp ' . number_format($result['competitor']['q3'], 0, ',', '.') }}</b> ·
+                        Hasil dihitung dari {{ $result['assumptions']['jumlah_iterasi'] }} kali simulasi dengan pola acak yang tetap.
                     </p>
                 </div>
 
@@ -528,7 +534,7 @@
                         @endforeach
                     </svg>
                     <figcaption>
-                        <span><i class="baseline-key"></i>Tanpa kenaikan</span>
+                        <span><i class="baseline-key"></i>Tarif tetap</span>
                         <span><i class="scenario-key"></i>Dengan kenaikan</span>
                     </figcaption>
                 </figure>
@@ -539,9 +545,9 @@
                             <tr>
                                 <th scope="col">Bulan</th>
                                 <th scope="col">Okupansi</th>
-                                <th scope="col">Pendapatan baseline</th>
+                                <th scope="col">Pendapatan saat ini</th>
                                 <th scope="col">Pendapatan skenario</th>
-                                <th scope="col">Laba baseline</th>
+                                <th scope="col">Laba saat ini</th>
                                 <th scope="col">Laba skenario</th>
                             </tr>
                         </thead>
@@ -553,9 +559,9 @@
                                 <tr>
                                     <td data-label="Bulan"><b>{{ $line['month'] }}</b></td>
                                     <td data-label="Okupansi">{{ number_format($line['occupancy'] * 100, 1, ',', '.') }}%</td>
-                                    <td data-label="Pendapatan baseline"><span class="amount">Rp {{ number_format($before['revenue'], 0, ',', '.') }}</span></td>
+                                    <td data-label="Pendapatan saat ini"><span class="amount">Rp {{ number_format($before['revenue'], 0, ',', '.') }}</span></td>
                                     <td data-label="Pendapatan skenario"><b class="amount">Rp {{ number_format($line['revenue'], 0, ',', '.') }}</b></td>
-                                    <td data-label="Laba baseline"><span class="amount">Rp {{ number_format($before['profit'], 0, ',', '.') }}</span></td>
+                                    <td data-label="Laba saat ini"><span class="amount">Rp {{ number_format($before['profit'], 0, ',', '.') }}</span></td>
                                     <td data-label="Laba skenario"><b class="amount {{ $line['profit'] >= $before['profit'] ? 'result-positive' : 'result-negative' }}">Rp {{ number_format($line['profit'], 0, ',', '.') }}</b></td>
                                 </tr>
                             @endforeach
@@ -568,7 +574,7 @@
                     <div>
                         <span>Biaya renovasi</span>
                         <strong>Rp {{ number_format($result['cost'], 0, ',', '.') }}</strong>
-                        <small>Estimasi titik tengah distribusi</small>
+                        <small>Perkiraan biaya yang paling mungkin</small>
                     </div>
                     <div>
                         <span>Pendapatan hilang</span>
@@ -589,16 +595,19 @@
 
                 <div class="simulation-submetrics cols-3" aria-label="Ringkasan kelayakan finansial">
                     <div>
-                        <span>NPV 36 bulan</span>
+                        <span>Nilai bersih renovasi · 36 bulan</span>
                         <strong class="{{ $result['npv_36'] >= 0 ? 'result-positive' : 'result-negative' }}">Rp {{ number_format($result['npv_36'], 0, ',', '.') }}</strong>
+                        <small>Setelah memperhitungkan perubahan nilai uang dari waktu ke waktu</small>
                     </div>
                     <div>
-                        <span>ROI 12 / 24 / 36 bulan</span>
+                        <span title="Persentase hasil dibanding biaya renovasi">Hasil dibanding biaya · 12 / 24 / 36 bulan</span>
                         <strong>{{ number_format(($result['roi'][12] ?? 0) * 100, 1, ',', '.') }}% / {{ number_format(($result['roi'][24] ?? 0) * 100, 1, ',', '.') }}% / {{ number_format(($result['roi'][36] ?? 0) * 100, 1, ',', '.') }}%</strong>
+                        <small>Perbandingan hasil dengan biaya renovasi</small>
                     </div>
                     <div>
-                        <span>Rentang P10 / P50 / P90 (12 bln)</span>
+                        <span>Kisaran hasil rendah / tengah / tinggi · 12 bulan</span>
                         <strong>Rp {{ number_format($result['range']['p10'], 0, ',', '.') }} / {{ number_format($result['range']['p50'], 0, ',', '.') }} / {{ number_format($result['range']['p90'], 0, ',', '.') }}</strong>
+                        <small>Perkiraan dari 10%, 50%, dan 90% hasil simulasi</small>
                     </div>
                 </div>
 
@@ -630,7 +639,7 @@
                         </div>
                     @endforeach
                 </dl>
-                <p class="simulation-disclaimer">Perkiraan bergantung pada histori dan asumsi yang dipilih; hasil bukan jaminan pendapatan.</p>
+                <p class="simulation-disclaimer">Hasil bergantung pada riwayat dan perkiraan yang dipilih. Angka ini bukan jaminan pendapatan.</p>
             </details>
 
             <form method="POST" action="{{ route('simulations.save') }}" class="simulation-save">
@@ -644,7 +653,7 @@
                 @endforeach
                 <label>
                     Nama skenario untuk disimpan
-                    <input name="name" maxlength="120" placeholder="Contoh: Tarif naik 5% segmen AC" required>
+                    <input name="name" maxlength="120" placeholder="Contoh: Tarif kamar AC naik 5%" required>
                 </label>
                 <button class="button primary" type="submit" data-loading-label="Menyimpan...">Simpan skenario</button>
             </form>
@@ -712,7 +721,7 @@
                                         @if($scenarioRow->type === 'stress')
                                             Okupansi -{{ $params['occupancy_drop'] ?? 0 }}% · Biaya tetap +{{ $params['fixed_increase'] ?? 0 }}% · Biaya var. +{{ $params['variable_increase'] ?? 0 }}%
                                         @elseif($scenarioRow->type === 'increase')
-                                            Tarif +{{ $params['increase'] ?? 0 }}% · Segmen {{ $params['segment'] ?? 'semua' }} · Respons {{ $params['response'] ?? 'basis' }}
+                                            Tarif +{{ $params['increase'] ?? 0 }}% · Jenis kamar {{ $params['segment'] ?? 'semua' }} · Reaksi penghuni {{ $params['response'] ?? 'biasa' }}
                                         @else
                                             Kamar {{ $params['room_id'] ?? '—' }} · Paket {{ $packageLabels[$params['package'] ?? 'kosmetik'] ?? ($params['package'] ?? '—') }} · Diskonto {{ $params['discount_rate'] ?? 0 }}%
                                         @endif
@@ -721,7 +730,7 @@
                                         @if($scenarioRow->type === 'stress')
                                             Laba Rp {{ number_format((int) ($res['profit'] ?? 0), 0, ',', '.') }} · Margin {{ number_format((float) ($res['margin'] ?? 0) * 100, 1, ',', '.') }}%
                                         @elseif($scenarioRow->type === 'increase')
-                                            Laba B12 Rp {{ number_format((int) ($res['projection'][11]['profit'] ?? 0), 0, ',', '.') }} · P50 Rp {{ number_format((int) ($res['range']['p50'] ?? 0), 0, ',', '.') }}
+                                    Laba bulan ke-12 Rp {{ number_format((int) ($res['projection'][11]['profit'] ?? 0), 0, ',', '.') }} · Hasil tengah Rp {{ number_format((int) ($res['range']['p50'] ?? 0), 0, ',', '.') }}
                                         @else
                                             Biaya Rp {{ number_format((int) ($res['cost'] ?? 0), 0, ',', '.') }} · +Rp {{ number_format((int) ($res['monthly_gain'] ?? 0), 0, ',', '.') }}/bln · Balik modal {{ isset($res['payback_months']) && $res['payback_months'] !== null ? number_format((float) $res['payback_months'], 1, ',', '.') . ' bln' : '—' }}
                                         @endif

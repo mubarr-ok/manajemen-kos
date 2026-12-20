@@ -337,6 +337,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--sand-100) 42%, transparent
 .flash { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 16px; padding: 13px 16px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: var(--radius-sm); font-size: 13px; line-height: 1.45; }
 .flash.success { background: var(--success-bg); color: var(--success); }
 .flash.error { background: var(--danger-bg); color: var(--danger); }
+.flash.warning { background: var(--warning-bg); color: var(--warning); }
 .flash svg { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .flash ul { margin: 6px 0 0; padding-left: 18px; }
 button[aria-busy="true"] { opacity: .82; }
@@ -558,6 +559,8 @@ button[aria-busy="true"]::after { width: 14px; height: 14px; flex: 0 0 auto; bor
 .simulation-tabs a { display: inline-flex; min-height: 44px; align-items: center; padding: 0 16px; border-radius: 999px; color: var(--text-muted); font-size: 13px; font-weight: 600; text-decoration: none; transition: background-color 180ms ease, color 180ms ease; }
 .simulation-tabs a:hover { background: var(--sand-100); color: var(--ink); }
 .simulation-tabs a.active { background: var(--lime); color: var(--accent-ink); }
+.simulation-scope-note { margin: -4px 0 16px; padding: 10px 14px; border-left: 3px solid var(--lime-700); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--white); color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+.simulation-scope-note strong { color: var(--ink); }
 .simulation-panel { margin-bottom: 16px; padding: 24px; }
 .simulation-panel:last-child { margin-bottom: 0; }
 .simulation-panel .panel-heading { flex-wrap: wrap; }

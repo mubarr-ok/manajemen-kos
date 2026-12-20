@@ -3,7 +3,7 @@
 @section('content')
     <div class="page-heading dashboard-heading">
         <div><h1>Ringkasan kos</h1><p>Pantau pemasukan, kondisi kamar, dan pembayaran yang perlu ditindaklanjuti.</p></div>
-        <div class="dashboard-quick-actions"><a href="{{ route('simulations.index') }}" class="button outline">Jalankan simulasi</a><a href="{{ route('payments.index') }}#form-pembayaran" class="button primary">Catat pembayaran</a></div>
+        <div class="dashboard-quick-actions"><a href="{{ route('simulations.index', ['scenario' => 'increase']) }}" class="button outline">Simulasikan kenaikan tarif</a><a href="{{ route('payments.index') }}#form-pembayaran" class="button primary">Catat pembayaran</a></div>
     </div>
 
     <form class="dashboard-filters panel" method="GET" action="{{ route('dashboard') }}" aria-label="Filter dashboard">
@@ -32,15 +32,22 @@
         <div class="dashboard-filter-actions"><button class="button secondary" type="submit" data-loading-label="Memuat...">Terapkan filter</button>@if($roomId || $period !== now()->format('Y-m'))<a class="text-link" href="{{ route('dashboard') }}">Reset</a>@endif</div>
     </form>
 
+    @if($warehouseRefreshWarning)
+        <div class="flash warning" role="status" aria-live="polite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19a1.4 1.4 0 0 0 1.2 2h16a1.4 1.4 0 0 0 1.2-2L12 3Z"/><path d="M12 9v4m0 3h.01"/></svg><span>{{ $warehouseRefreshWarning }} <a href="{{ request()->fullUrl() }}">Coba muat ulang</a></span></div>
+    @elseif($lastSuccessfulWarehouseRun)
+        <p class="source-note" aria-label="Status pembaruan data">Warehouse diperbarui {{ \Carbon\Carbon::parse($lastSuccessfulWarehouseRun->updated_at)->translatedFormat('d M Y, H.i') }} · {{ number_format($lastSuccessfulWarehouseRun->payment_rows) }} baris pembayaran diproses · {{ number_format($lastSuccessfulWarehouseRun->occupancy_rows) }} catatan hunian</p>
+    @endif
+
     @if($roomCount === 0 && $income === 0 && $rooms->isEmpty())
         <section class="panel dashboard-no-data"><span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12M3 14h18"/></svg></span><h2>Data tidak ditemukan</h2><p>Belum ada catatan untuk filter periode dan kamar ini.</p><div><a class="button outline" href="{{ route('dashboard') }}">Reset filter</a><a class="button primary" href="{{ route('payments.index') }}">Buka pembayaran</a></div></section>
     @else
         <section class="stats-grid" aria-label="Metrik periode terpilih">
-            <article class="stat-card stat-income"><div class="stat-top"><span>Pemasukan · {{ \Carbon\Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y') }}</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 14l4-4 3 3 6-7"/></svg></span></div><div class="stat-value stat-money">Rp {{ number_format($income, 0, ',', '.') }}</div><div class="stat-note">@if($lastMonthIncome > 0){{ $income >= $lastMonthIncome ? 'Naik' : 'Turun' }} {{ number_format(abs(($income - $lastMonthIncome) / $lastMonthIncome * 100), 1, ',', '.') }}% dibanding bulan lalu @else Belum ada pembanding bulan lalu @endif</div></article>
-            <article class="stat-card"><div class="stat-top"><span>Okupansi</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12M3 14h18M7 14V9h4v5"/></svg></span></div><div class="stat-value">{{ $roomCount ? round($occupiedCount / $roomCount * 100) : 0 }}<small>%</small></div><div class="stat-note">{{ $occupiedCount }} dari {{ $roomCount }} kamar terisi</div></article>
-            <article class="stat-card"><div class="stat-top"><span>Sewa belum tercatat</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19m-14 5h4"/></svg></span></div><div class="stat-value stat-money">Rp {{ number_format($unpaidTotal, 0, ',', '.') }}</div><div class="stat-note">{{ $periodUnpaidCount }} penghuni tanpa pembayaran di periode ini</div></article>
-            <article class="stat-card"><div class="stat-top"><span>Kamar tersedia</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5h16v16M8 9h8M8 13h3m2 0h3M8 17h8"/></svg></span></div><div class="stat-value">{{ max(0, $roomCount - $occupiedCount) }}</div><div class="stat-note">Dari {{ $roomCount }} kamar</div></article>
+            <article class="stat-card stat-income"><div class="stat-top"><span>Pemasukan · {{ \Carbon\Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y') }}</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 14l4-4 3 3 6-7"/></svg></span></div><div class="stat-value stat-money">Rp {{ number_format($income, 0, ',', '.') }}</div><div class="stat-note">@if($lastMonthIncome > 0){{ $income >= $lastMonthIncome ? 'Naik' : 'Turun' }} {{ number_format(abs(($income - $lastMonthIncome) / $lastMonthIncome * 100), 1, ',', '.') }}% dibanding bulan lalu @else — · Belum ada pembanding bulan lalu @endif</div></article>
+            <article class="stat-card"><div class="stat-top"><span>Okupansi</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12M3 14h18M7 14V9h4v5"/></svg></span></div><div class="stat-value">@if($roomCount){{ round($occupiedCount / $roomCount * 100) }}<small>%</small>@else — @endif</div><div class="stat-note">{{ $roomCount ? $occupiedCount.' dari '.$roomCount.' kamar terisi' : 'Data hunian belum tersedia untuk periode ini' }}</div></article>
+            <article class="stat-card"><div class="stat-top"><span>Sewa belum tercatat · perkiraan</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19m-14 5h4"/></svg></span></div><div class="stat-value stat-money">Rp {{ number_format($unpaidTotal, 0, ',', '.') }}</div><div class="stat-note">{{ $periodUnpaidCount }} penghuni · dihitung dari tarif kamar saat ini</div></article>
+            <article class="stat-card"><div class="stat-top"><span>Kamar tersedia</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5h16v16M8 9h8M8 13h3m2 0h3M8 17h8"/></svg></span></div><div class="stat-value">{{ $roomCount ? max(0, $roomCount - $occupiedCount) : '—' }}</div><div class="stat-note">{{ $roomCount ? 'Dari '.$roomCount.' kamar' : 'Data hunian belum tersedia untuk periode ini' }}</div></article>
         </section>
+        <p class="source-note">KPI SIE hanya menghitung pembayaran operasional. Data sintetis tidak disertakan.</p>
 
         <section class="analytics-grid" aria-label="Analisis periode terpilih">
             <article class="panel analytics-card"><div class="panel-heading"><div><h2>Tren pemasukan</h2><p>Enam bulan sampai {{ \Carbon\Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y') }}</p></div></div>
@@ -57,17 +64,6 @@
                 @endif
             </article>
         </section>
-        @if($sourceStats->isNotEmpty())
-            <p class="source-note">
-                Sumber pembayaran periode ini:
-                @foreach($sourceStats as $source)
-                    {{ $source->sumber === 'sintetis' ? 'data sintetis' : 'data nyata' }}
-                    {{ $income ? number_format($source->nominal / $income * 100, 1, ',', '.') : '0' }}% dari pemasukan
-                    @if(!$loop->last) · @endif
-                @endforeach
-            </p>
-        @endif
-
         <div class="dashboard-grid">
             <section class="panel room-panel" aria-labelledby="room-summary-title">
                 <div class="panel-heading"><div><h2 id="room-summary-title">Status kamar</h2><p>{{ $rooms->count() }} kamar · kondisi terkini</p></div><a class="text-link" href="{{ route('rooms.index') }}">Kelola kamar</a></div>
@@ -92,7 +88,7 @@
                     <a class="text-link action-link" href="{{ route('payments.index') }}">Lihat pembayaran</a>
                 </section>
                 <section class="panel payment-panel" aria-labelledby="recent-payments-title"><div class="panel-heading"><div><h2 id="recent-payments-title">Pembayaran terbaru</h2><p>Periode {{ \Carbon\Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y') }}</p></div></div>
-                    @forelse($payments as $payment)<div class="payment-row"><div class="payment-avatar">{{ strtoupper(substr($payment->tenant_name ?: $payment->tenant?->name ?? 'P', 0, 1)) }}</div><div class="payment-info"><b>{{ $payment->tenant_name ?: $payment->tenant?->name ?? 'Penghuni dihapus' }}</b><span>{{ $payment->room_name ?: $payment->tenant?->room?->name ?? $payment->tenant?->room_name ?? 'Kamar dihapus' }} · {{ $payment->paid_at->translatedFormat('d M Y') }} · {{ $payment->source === 'sintetis' ? 'Data sintetis' : 'Data nyata' }}</span></div><strong>Rp {{ number_format($payment->amount, 0, ',', '.') }}</strong></div>@empty<div class="empty-state compact"><b>Belum ada pembayaran</b><p>Catatan untuk periode ini akan muncul di sini.</p><a href="{{ route('payments.index') }}#form-pembayaran" class="button primary">Catat pembayaran</a></div>@endforelse
+                    @forelse($payments as $payment)<div class="payment-row"><div class="payment-avatar">{{ strtoupper(substr($payment->tenant_name ?: $payment->tenant?->name ?? 'P', 0, 1)) }}</div><div class="payment-info"><b>{{ $payment->tenant_name ?: $payment->tenant?->name ?? 'Penghuni dihapus' }}</b><span>{{ $payment->room_name ?: $payment->tenant?->room?->name ?? $payment->tenant?->room_name ?? 'Kamar dihapus' }} · {{ $payment->paid_at->translatedFormat('d M Y') }}</span></div><strong>Rp {{ number_format($payment->amount, 0, ',', '.') }}</strong></div>@empty<div class="empty-state compact"><b>Belum ada pembayaran</b><p>Catatan untuk periode ini akan muncul di sini.</p><a href="{{ route('payments.index') }}#form-pembayaran" class="button primary">Catat pembayaran</a></div>@endforelse
                     <a class="text-link action-link" href="{{ route('payments.index', ['period' => $period]) }}">Lihat riwayat pembayaran</a>
                 </section>
             </div>
