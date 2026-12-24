@@ -57,9 +57,6 @@
                 <a class="nav-link {{ request()->routeIs('payments.*') ? 'active' : '' }}" href="{{ route('payments.index') }}" aria-label="Pembayaran" title="Pembayaran" @if(request()->routeIs('payments.*')) aria-current="page" @endif>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19m-14 5h4"/></svg><span>Pembayaran</span>
                 </a>
-                <a class="nav-link {{ request()->routeIs('simulations.*') ? 'active' : '' }}" href="{{ route('simulations.index') }}" aria-label="Simulasi" title="Simulasi" @if(request()->routeIs('simulations.*')) aria-current="page" @endif>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/></svg><span>Simulasi</span>
-                </a>
             </nav>
             <div class="sidebar-logout-area">
                 <button class="nav-link sidebar-logout-trigger" type="button" data-logout-trigger aria-label="Keluar" title="Keluar" aria-haspopup="dialog" aria-controls="logout-confirm-dialog">
@@ -87,6 +84,9 @@
                 @if(session('error'))
                     <div class="flash error" role="alert" aria-live="assertive"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3.5h.01"/></svg><span>{{ session('error') }}</span></div>
                 @endif
+                @if(session('warning'))
+                    <div class="flash warning" role="status" aria-live="polite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19a1.4 1.4 0 0 0 1.2 2h16a1.4 1.4 0 0 0 1.2-2L12 3Z"/><path d="M12 9v4m0 3h.01"/></svg><span>{{ session('warning') }}</span></div>
+                @endif
                 @if($errors->any())
                     <div class="flash error" role="alert" aria-live="assertive">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3.5h.01"/></svg>
@@ -100,6 +100,13 @@
 
     </div>
     <div class="sidebar-scrim" data-mobile-menu-scrim aria-hidden="true" hidden></div>
+    <div class="delete-undo-snackbar" data-delete-undo role="status" aria-live="polite" aria-atomic="true" hidden>
+        <div class="delete-undo-content">
+            <span data-delete-undo-message>Penghapusan akan diproses.</span>
+            <button type="button" data-delete-undo-button>Urungkan</button>
+        </div>
+        <span class="delete-undo-bar" aria-hidden="true"><i data-delete-undo-progress></i></span>
+    </div>
 
     <script>
         const themeButton = document.getElementById('theme-toggle');
@@ -472,18 +479,118 @@
         });
         const rentTenantSelect = document.querySelector('[name="tenant_id"]');
         const rentAmountInput = document.querySelector('.input-prefix input[name="amount"]');
+        const rentAmountWarning = document.querySelector('[data-amount-warning]');
+        const rentAmountWarningMessage = document.querySelector('[data-amount-warning-message]');
         if (rentTenantSelect && rentAmountInput) {
             const syncRentAmount = (preserveCurrent = false) => {
                 const suggestedAmount = rentTenantSelect.selectedOptions[0]?.dataset.rentAmount || '';
                 if (!preserveCurrent || !rentAmountInput.value) rentAmountInput.value = suggestedAmount;
             };
-            rentTenantSelect.addEventListener('change', () => syncRentAmount());
+            const syncRentAmountWarning = () => {
+                const expected = Number(rentTenantSelect.selectedOptions[0]?.dataset.rentAmount || 0);
+                const entered = Number(rentAmountInput.value || 0);
+                const showWarning = Boolean(rentTenantSelect.value && entered && expected && entered !== expected);
+                if (!rentAmountWarning || !rentAmountWarningMessage) return;
+                rentAmountWarning.hidden = !showWarning;
+                if (showWarning) {
+                    rentAmountWarningMessage.textContent = `Nominal berbeda dari tarif sewa Rp ${expected.toLocaleString('id-ID')}. Pastikan jumlah yang dicatat sesuai pembayaran yang diterima.`;
+                }
+            };
+            rentTenantSelect.addEventListener('change', () => {
+                syncRentAmount();
+                syncRentAmountWarning();
+            });
+            rentAmountInput.addEventListener('input', syncRentAmountWarning);
             syncRentAmount(true);
+            syncRentAmountWarning();
         }
+        const deleteUndoSnackbar = document.querySelector('[data-delete-undo]');
+        const deleteUndoMessage = deleteUndoSnackbar?.querySelector('[data-delete-undo-message]');
+        const deleteUndoButton = deleteUndoSnackbar?.querySelector('[data-delete-undo-button]');
+        const deleteUndoProgress = deleteUndoSnackbar?.querySelector('[data-delete-undo-progress]');
+        const UNDO_DURATION_MS = 5000;
+        const UNDO_EXIT_MS = 240;
+        let pendingDelete = null;
+        let deleteNoticeTimeout = null;
+        let deleteCloseTimeout = null;
+        const startUndoBar = (durationMs = UNDO_DURATION_MS) => {
+            if (!deleteUndoProgress) return;
+            deleteUndoProgress.style.animation = 'none';
+            deleteUndoProgress.hidden = false;
+            void deleteUndoProgress.offsetWidth;
+            deleteUndoProgress.style.animation = `undo-bar-drain ${durationMs}ms linear forwards`;
+        };
+        const hideUndoSnackbar = () => {
+            if (!deleteUndoSnackbar || deleteUndoSnackbar.hidden) return;
+            if (deleteCloseTimeout) clearTimeout(deleteCloseTimeout);
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                deleteUndoSnackbar.classList.remove('is-open', 'is-closing');
+                deleteUndoSnackbar.hidden = true;
+                deleteUndoButton.hidden = false;
+                return;
+            }
+            deleteUndoSnackbar.classList.remove('is-open');
+            deleteUndoSnackbar.classList.add('is-closing');
+            deleteCloseTimeout = window.setTimeout(() => {
+                deleteUndoSnackbar.classList.remove('is-closing');
+                deleteUndoSnackbar.hidden = true;
+                deleteUndoButton.hidden = false;
+                deleteCloseTimeout = null;
+            }, UNDO_EXIT_MS);
+        };
+        const clearPendingDelete = (showCancelled = false) => {
+            if (deleteNoticeTimeout) clearTimeout(deleteNoticeTimeout);
+            if (deleteCloseTimeout) clearTimeout(deleteCloseTimeout);
+            if (pendingDelete?.timeout) clearTimeout(pendingDelete.timeout);
+            pendingDelete = null;
+            if (!deleteUndoSnackbar) return;
+            if (showCancelled) {
+                deleteUndoMessage.textContent = 'Penghapusan dibatalkan.';
+                deleteUndoButton.hidden = true;
+                if (deleteUndoProgress) {
+                    deleteUndoProgress.style.animation = 'none';
+                    deleteUndoProgress.hidden = true;
+                }
+                deleteNoticeTimeout = window.setTimeout(() => {
+                    deleteNoticeTimeout = null;
+                    hideUndoSnackbar();
+                }, 1600);
+            } else {
+                hideUndoSnackbar();
+            }
+        };
+        deleteUndoButton?.addEventListener('click', () => clearPendingDelete(true));
+
         document.addEventListener('submit', (event) => {
             const form = event.target;
             if (!(form instanceof HTMLFormElement) || !form.checkValidity()) return;
             const submitter = event.submitter;
+            const isDelete = form.querySelector('input[name="_method"][value="DELETE"]');
+            if (isDelete && form.dataset.deleteCommitted !== 'true') {
+                event.preventDefault();
+                if (deleteNoticeTimeout) clearTimeout(deleteNoticeTimeout);
+                if (deleteCloseTimeout) clearTimeout(deleteCloseTimeout);
+                if (pendingDelete?.timeout) clearTimeout(pendingDelete.timeout);
+                const title = form.closest('dialog')?.querySelector('.confirm-copy h2')?.textContent?.trim();
+                deleteUndoMessage.textContent = `${title || 'Penghapusan'} · diproses dalam 5 detik.`;
+                deleteUndoButton.hidden = false;
+                deleteUndoSnackbar.classList.remove('is-closing');
+                deleteUndoSnackbar.hidden = false;
+                void deleteUndoSnackbar.offsetWidth;
+                deleteUndoSnackbar.classList.add('is-open');
+                startUndoBar(UNDO_DURATION_MS);
+                form.closest('dialog')?.close();
+                pendingDelete = {
+                    timeout: window.setTimeout(() => {
+                        pendingDelete = null;
+                        form.dataset.deleteCommitted = 'true';
+                        hideUndoSnackbar();
+                        if (submitter && submitter.form === form) form.requestSubmit(submitter);
+                        else form.requestSubmit();
+                    }, UNDO_DURATION_MS),
+                };
+                return;
+            }
             if (!submitter || submitter.disabled) return;
             submitter.disabled = true;
             submitter.setAttribute('aria-busy', 'true');

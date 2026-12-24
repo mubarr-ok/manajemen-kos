@@ -134,7 +134,7 @@
                     <select class="select-native" name="tenant_id" tabindex="-1" aria-hidden="true">
                         <option value="">Pilih penghuni aktif</option>
                         @foreach($tenants as $tenant)
-                            <option value="{{ $tenant->id }}" data-rent-amount="{{ $tenant->room->price }}" @selected(old('tenant_id') == $tenant->id)>{{ $tenant->name }} · {{ $tenant->room->name }}</option>
+                            <option value="{{ $tenant->id }}" data-rent-amount="{{ $tenant->monthly_rent ?? $tenant->room->price }}" @selected(old('tenant_id') == $tenant->id)>{{ $tenant->name }} · {{ $tenant->room->name }}</option>
                         @endforeach
                     </select>
                     <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="tenant-options" aria-labelledby="tenant-select-label tenant-select-value" aria-required="true">
@@ -144,7 +144,7 @@
                     <div class="select-options" id="tenant-options" role="listbox" aria-label="Pilih penghuni" popover="manual" hidden>
                         <button class="select-option" type="button" role="option" data-value="" aria-selected="{{ old('tenant_id') ? 'false' : 'true' }}">Pilih penghuni aktif<span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
                         @foreach($tenants as $tenant)
-                            <button class="select-option" type="button" role="option" data-value="{{ $tenant->id }}" data-rent-amount="{{ $tenant->room->price }}" aria-selected="{{ old('tenant_id') == $tenant->id ? 'true' : 'false' }}">
+                            <button class="select-option" type="button" role="option" data-value="{{ $tenant->id }}" data-rent-amount="{{ $tenant->monthly_rent ?? $tenant->room->price }}" aria-selected="{{ old('tenant_id') == $tenant->id ? 'true' : 'false' }}">
                                 <span class="option-copy"><span>{{ $tenant->name }}</span><small>· {{ $tenant->room->name }}</small></span>
                                 <span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
                             </button>
@@ -152,8 +152,12 @@
                     </div>
                 </div>
             </label>
-            <label>Nominal pembayaran <small>Terisi dari harga kamar; sesuaikan dengan jumlah yang dibayar.</small>
+            <label>Nominal pembayaran <small>Terisi dari tarif sewa penghuni; sesuaikan dengan jumlah yang diterima.</small>
                 <div class="input-prefix"><span>Rp</span><input name="amount" type="number" inputmode="numeric" min="1" value="{{ old('amount') }}" placeholder="Pilih penghuni" required></div>
+                <p class="flash warning payment-amount-warning" role="status" aria-live="polite" data-amount-warning hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19a1.4 1.4 0 0 0 1.2 2h16a1.4 1.4 0 0 0 1.2-2L12 3Z"/><path d="M12 9v4m0 3h.01"/></svg>
+                    <span data-amount-warning-message></span>
+                </p>
             </label>
             <label>Periode sewa<input name="period" type="month" value="{{ old('period', now()->format('Y-m')) }}" required></label>
             <label>Tanggal pembayaran<input name="paid_at" type="date" value="{{ old('paid_at', now()->format('Y-m-d')) }}" required></label>

@@ -30,15 +30,15 @@ KosKita membantu pemilik kos melihat kondisi operasional harian tanpa berpindah-
 
 | Bagian | Yang bisa dilakukan |
 |---|---|
-| **Dashboard** | Filter periode dan kamar, pantau pemasukan, okupansi, sewa belum tercatat, tren enam bulan, ketepatan pembayaran, serta tindak lanjut. |
-| **Data kamar** | Tambah, ubah, dan hapus kamar kosong; lihat harga, catatan, serta status tiap kamar. |
-| **Penghuni kos** | Kelola data penghuni, alihkan kamar, dan simpan riwayat saat penghuni pindah. |
+| **Dashboard** | Filter periode dan tipe kamar, pantau pemasukan, kontrak yang segera berakhir, sewa belum tercatat, kamar tersedia, tren enam bulan, serta tindak lanjut. Kartu dan grafik membuka rincian terkait. |
+| **Data kamar** | Tambah dan ubah kamar, filter berdasarkan tipe/ketersediaan, buka detail penghuni dan pembayaran, serta hapus kamar kosong. |
+| **Penghuni kos** | Kelola data penghuni dan kontrak. Menandai penghuni pindah mempertahankan riwayatnya. |
 | **Pembayaran** | Catat nominal secara manual, cari dan filter riwayat, urutkan catatan, atau impor transaksi melalui tombol di halaman Pembayaran. |
-| **Simulasi** | Uji stress okupansi/biaya, kenaikan tarif, dan renovasi dari data operasional KosKita; simpan, bandingkan, dan ekspor skenario. |
+| **Simulasi** | Simulasi kenaikan tarif menggunakan baseline kamar, kontrak, dan biaya. Hasil dapat disimpan, dibandingkan, dan diekspor. Respons penghuni adalah asumsi. |
 | **Data kompetitor** | Unggah snapshot kompetitor CSV atau Excel pada halaman Simulasi. Tarif dan ketersediaan AC dipakai sebagai pembanding skenario kenaikan harga. |
 | **Akses pemilik** | Login terlindungi; pembuatan akun melalui perintah Artisan, tanpa pendaftaran publik. |
 
-Dashboard memakai data warehouse sederhana untuk tren dan KPI; ETL juga dapat dijalankan harian. Tampilan mendukung tema terang dan gelap. Pada ponsel, navigasi dibuka melalui menu samping.
+Dashboard memakai data warehouse sederhana untuk tren dan KPI; ETL juga dapat dijalankan harian. Aksi hapus dan pindah memiliki snackbar **Urungkan** selama lima detik sebelum permintaan dikirim. Tampilan mendukung tema terang dan gelap. Pada ponsel, navigasi dibuka melalui menu samping.
 
 ## Teknologi
 
@@ -104,9 +104,11 @@ Buka [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
 Untuk memperbarui data warehouse secara manual, jalankan `php artisan dw:refresh`. Aplikasi juga menjadwalkan pembaruan harian; lingkungan produksi perlu menjalankan Laravel Scheduler (`php artisan schedule:work` untuk pengembangan, atau cron scheduler di server).
 
+Spesifikasi kebutuhan produk saat ini ada di [PRD.md](PRD.md).
+
 ### Simulasi dan data baseline
 
-Simulasi memakai kamar, penghuni, kontrak, dan biaya dari aplikasi. Lengkapi tipe AC dan kamar mandi pada halaman Kamar, catat data sewa penghuni, lalu buka **Simulasi → Status data** untuk melengkapi profil biaya. Perubahan profil biaya menyimpan versi baru agar skenario lama tetap dapat ditelusuri.
+Simulasi kenaikan tarif memakai kamar, kontrak, dan biaya dari aplikasi atau baseline workbook. Lengkapi tipe kamar dan data kontrak, lalu buka **Data dan asumsi simulasi** untuk meninjau cakupan baseline dan mengisi profil biaya. Perubahan profil biaya menyimpan versi baru agar skenario lama tetap dapat ditelusuri.
 
 Untuk mengisi baseline yang belum ada dari workbook operasional, jalankan setelah migrasi:
 

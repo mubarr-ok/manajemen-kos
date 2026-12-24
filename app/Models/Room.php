@@ -24,6 +24,6 @@ class Room extends Model
 
     public function getIsOccupiedAttribute(): bool
     {
-        return $this->tenants()->whereNull('moved_out_at')->exists();
+        return $this->tenants()->operationallyActive()->exists();
     }
 }

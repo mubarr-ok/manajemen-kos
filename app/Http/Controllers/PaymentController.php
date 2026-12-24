@@ -56,7 +56,7 @@ class PaymentController extends Controller
 
         return view('payments.index', [
             'payments' => $paymentsQuery->paginate(10)->withQueryString(),
-            'tenants' => Tenant::where('source', '!=', 'sintetis')->whereNull('moved_out_at')->with('room')->orderBy('name')->get(),
+            'tenants' => Tenant::operationallyActive()->with('room')->orderBy('name')->get(),
             'filterTenants' => Tenant::whereHas('payments')->orderBy('name')->get(),
             'filters' => $filters,
             'sort' => $sort,
@@ -68,17 +68,18 @@ class PaymentController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'tenant_id' => ['required', Rule::exists('tenants', 'id')->whereNull('moved_out_at')],
+            'tenant_id' => ['required', Rule::exists('tenants', 'id')->where(fn ($query) => $query->whereNull('moved_out_at')->where(fn ($source) => $source->whereNull('source')->orWhere('source', '!=', 'sintetis')))],
             'amount' => ['required', 'integer', 'min:1'],
             'period' => ['required', 'date_format:Y-m'],
             'paid_at' => ['required', 'date'],
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        DB::transaction(function () use ($data) {
+        $expectedAmount = 0;
+        DB::transaction(function () use ($data, &$expectedAmount) {
             $tenant = Tenant::with('room')->whereKey($data['tenant_id'])->lockForUpdate()->firstOrFail();
 
-            if ($tenant->moved_out_at || !$tenant->room) {
+            if ($tenant->moved_out_at || $tenant->source === 'sintetis' || !$tenant->room) {
                 throw ValidationException::withMessages(['tenant_id' => 'Pilih penghuni aktif dengan kamar yang masih terdaftar.']);
             }
 
@@ -90,6 +91,7 @@ class PaymentController extends Controller
                 throw ValidationException::withMessages(['period' => 'Pembayaran penghuni ini untuk periode tersebut sudah tercatat.']);
             }
 
+            $expectedAmount = (int) ($tenant->monthly_rent ?? $tenant->room->price);
             Payment::create([
                 ...$data,
                 'source' => 'nyata',
@@ -98,7 +100,12 @@ class PaymentController extends Controller
             ]);
         });
 
-        return back()->with('success', 'Pembayaran dicatat.');
+        $redirect = back()->with('success', 'Pembayaran dicatat.');
+        if ((int) $data['amount'] !== $expectedAmount) {
+            $redirect->with('warning', 'Nominal pembayaran berbeda dari tarif sewa Rp '.number_format($expectedAmount, 0, ',', '.').'. Pastikan jumlah yang dicatat sesuai pembayaran yang diterima.');
+        }
+
+        return $redirect;
     }
 
     public function destroy(Payment $payment): RedirectResponse

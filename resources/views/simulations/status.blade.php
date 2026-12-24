@@ -1,10 +1,10 @@
-@extends('layouts.app', ['title' => 'Kesiapan data simulasi'])
+@extends('layouts.app', ['title' => 'Data dan asumsi simulasi'])
 
 @section('content')
     <div class="page-heading">
         <div>
-            <h1>Kesiapan data simulasi</h1>
-            <p>Simulasi menggunakan data kamar, penghuni, dan kontrak yang tercatat di KosKita.</p>
+            <h1>Data dan asumsi simulasi</h1>
+            <p>Periksa data dasar dan biaya yang dipakai untuk menghitung dampak kenaikan tarif.</p>
         </div>
         <a class="button outline" href="{{ route('simulations.index') }}">Kembali ke simulasi</a>
     </div>
@@ -36,10 +36,10 @@
         <div class="panel-heading">
             <div>
                 <div class="readiness-title-row">
-                    <h2 id="readiness-groups-title">Kelengkapan data</h2>
+                    <h2 id="readiness-groups-title">Data yang dipakai</h2>
                     <span class="status {{ $confidenceBadge }}"><i></i>Keandalan perkiraan: {{ $readiness['confidence'] }}</span>
                 </div>
-                <p>{{ $readiness['months'] }} bulan riwayat · {{ $readiness['decided_contracts'] }} keputusan perpanjangan kontrak</p>
+                <p>{{ $readiness['months'] }} bulan baseline · {{ $readiness['contract_count'] }} catatan kontrak valid. Jumlah ini mencakup riwayat kontrak, bukan jumlah penghuni aktif. Respons penghuni tetap berupa asumsi.</p>
             </div>
         </div>
 
@@ -55,10 +55,11 @@
                 </thead>
                 <tbody>
                     @foreach($readiness['groups'] as $group)
+                        @php($groupBadge = match($group['status']) { 'Siap' => 'occupied', 'Sebagian' => 'warning', 'Asumsi' => 'info', default => 'overdue' })
                         <tr>
                             <td data-label="Kelompok data"><b>{{ $group['label'] }}</b></td>
                             <td data-label="Status">
-                                <span class="status {{ $group['status'] === 'Siap' ? 'occupied' : ($group['status'] === 'Belum' ? 'overdue' : 'warning') }}">
+                                <span class="status {{ $groupBadge }}">
                                     <i></i>{{ $group['status'] }}
                                 </span>
                             </td>

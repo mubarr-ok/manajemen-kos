@@ -7,29 +7,66 @@
     </div>
 
     <form class="dashboard-filters panel" method="GET" action="{{ route('dashboard') }}" aria-label="Filter dashboard">
-        <label>Periode<input type="month" name="period" value="{{ $period }}" required></label>
-        <label id="dashboard-room-label">Kamar
-            <div class="select-menu" data-select-menu data-optional>
-                <select class="select-native" name="room" tabindex="-1" aria-hidden="true">
-                    <option value="">Semua kamar</option>
-                    @foreach($filterRooms as $option)<option value="{{ $option->id }}" @selected($roomId == $option->id)>{{ $option->name }}</option>@endforeach
+        <label id="dashboard-period-label">Periode
+            <div class="select-menu" data-select-menu>
+                <select class="select-native" name="period" tabindex="-1" aria-hidden="true">
+                    @foreach($periodOptions as $value => $label)<option value="{{ $value }}" @selected($period === $value)>{{ $label }}</option>@endforeach
                 </select>
-                <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="dashboard-room-options" aria-labelledby="dashboard-room-label dashboard-room-value">
-                    <span id="dashboard-room-value" data-select-value>Semua kamar</span>
+                <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="dashboard-period-options" aria-labelledby="dashboard-period-label dashboard-period-value">
+                    <span id="dashboard-period-value" data-select-value>{{ $periodOptions[$period] ?? $period }}</span>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                 </button>
-                <div class="select-options" id="dashboard-room-options" role="listbox" aria-label="Filter berdasarkan kamar" popover="manual" hidden>
-                    <button class="select-option" type="button" role="option" data-value="" aria-selected="{{ $roomId ? 'false' : 'true' }}">Semua kamar<span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
-                    @foreach($filterRooms as $option)
-                        <button class="select-option" type="button" role="option" data-value="{{ $option->id }}" aria-selected="{{ $roomId == $option->id ? 'true' : 'false' }}">
-                            <span class="option-copy"><span>{{ $option->name }}</span><small>· Rp {{ number_format($option->price, 0, ',', '.') }}</small></span>
+                <div class="select-options" id="dashboard-period-options" role="listbox" aria-label="Pilih bulan periode dashboard" popover="manual" hidden>
+                    @foreach($periodOptions as $value => $label)
+                        <button class="select-option" type="button" role="option" data-value="{{ $value }}" aria-selected="{{ $period === $value ? 'true' : 'false' }}">
+                            <span class="option-copy"><span>{{ $label }}</span></span>
                             <span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
                         </button>
                     @endforeach
                 </div>
             </div>
         </label>
-        <div class="dashboard-filter-actions"><button class="button secondary" type="submit" data-loading-label="Memuat...">Terapkan filter</button>@if($roomId || $period !== now()->format('Y-m'))<a class="text-link" href="{{ route('dashboard') }}">Reset</a>@endif</div>
+        <label id="dashboard-room-label">Tipe kamar
+            <div class="select-menu" data-select-menu data-optional>
+                <select class="select-native" name="room_type" tabindex="-1" aria-hidden="true">
+                    <option value="">Semua tipe</option>
+                    <option value="AC" @selected($roomType === 'AC')>AC</option>
+                    <option value="Non-AC" @selected($roomType === 'Non-AC')>Non-AC</option>
+                    <option value="unassigned" @selected($roomType === 'unassigned')>Belum ditentukan</option>
+                </select>
+                <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="dashboard-room-options" aria-labelledby="dashboard-room-label dashboard-room-value">
+                    <span id="dashboard-room-value" data-select-value>{{ match($roomType) { 'AC' => 'AC', 'Non-AC' => 'Non-AC', 'unassigned' => 'Belum ditentukan', default => 'Semua tipe' } }}</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="select-options" id="dashboard-room-options" role="listbox" aria-label="Filter berdasarkan tipe kamar" popover="manual" hidden>
+                    <button class="select-option" type="button" role="option" data-value="" aria-selected="{{ !$roomType ? 'true' : 'false' }}"><span class="option-copy"><span>Semua tipe</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="AC" aria-selected="{{ $roomType === 'AC' ? 'true' : 'false' }}"><span class="option-copy"><span>AC</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="Non-AC" aria-selected="{{ $roomType === 'Non-AC' ? 'true' : 'false' }}"><span class="option-copy"><span>Non-AC</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="unassigned" aria-selected="{{ $roomType === 'unassigned' ? 'true' : 'false' }}"><span class="option-copy"><span>Belum ditentukan</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                </div>
+            </div>
+        </label>
+        <label id="dashboard-bathroom-label">Kamar mandi
+            <div class="select-menu" data-select-menu data-optional>
+                <select class="select-native" name="bathroom" tabindex="-1" aria-hidden="true">
+                    <option value="">Semua fasilitas</option>
+                    <option value="Dalam" @selected($bathroom === 'Dalam')>Dalam</option>
+                    <option value="Luar" @selected($bathroom === 'Luar')>Luar</option>
+                    <option value="unassigned" @selected($bathroom === 'unassigned')>Belum ditentukan</option>
+                </select>
+                <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="dashboard-bathroom-options" aria-labelledby="dashboard-bathroom-label dashboard-bathroom-value">
+                    <span id="dashboard-bathroom-value" data-select-value>{{ match($bathroom) { 'Dalam' => 'Dalam', 'Luar' => 'Luar', 'unassigned' => 'Belum ditentukan', default => 'Semua fasilitas' } }}</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="select-options" id="dashboard-bathroom-options" role="listbox" aria-label="Filter berdasarkan fasilitas kamar mandi" popover="manual" hidden>
+                    <button class="select-option" type="button" role="option" data-value="" aria-selected="{{ !$bathroom ? 'true' : 'false' }}"><span class="option-copy"><span>Semua fasilitas</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="Dalam" aria-selected="{{ $bathroom === 'Dalam' ? 'true' : 'false' }}"><span class="option-copy"><span>Dalam</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="Luar" aria-selected="{{ $bathroom === 'Luar' ? 'true' : 'false' }}"><span class="option-copy"><span>Luar</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="unassigned" aria-selected="{{ $bathroom === 'unassigned' ? 'true' : 'false' }}"><span class="option-copy"><span>Belum ditentukan</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                </div>
+            </div>
+        </label>
+        <div class="dashboard-filter-actions"><button class="button secondary" type="submit" data-loading-label="Memuat...">Terapkan filter</button>@if($roomType || $bathroom || $period !== now()->format('Y-m'))<a class="text-link" href="{{ route('dashboard') }}">Reset</a>@endif</div>
     </form>
 
     @if($warehouseRefreshWarning)
@@ -41,19 +78,21 @@
     @if($roomCount === 0 && $income === 0 && $rooms->isEmpty())
         <section class="panel dashboard-no-data"><span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12M3 14h18"/></svg></span><h2>Data tidak ditemukan</h2><p>Belum ada catatan untuk filter periode dan kamar ini.</p><div><a class="button outline" href="{{ route('dashboard') }}">Reset filter</a><a class="button primary" href="{{ route('payments.index') }}">Buka pembayaran</a></div></section>
     @else
-        <section class="stats-grid" aria-label="Metrik periode terpilih">
-            <article class="stat-card stat-income"><div class="stat-top"><span>Pemasukan · {{ \Carbon\Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y') }}</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 14l4-4 3 3 6-7"/></svg></span></div><div class="stat-value stat-money">Rp {{ number_format($income, 0, ',', '.') }}</div><div class="stat-note">@if($lastMonthIncome > 0){{ $income >= $lastMonthIncome ? 'Naik' : 'Turun' }} {{ number_format(abs(($income - $lastMonthIncome) / $lastMonthIncome * 100), 1, ',', '.') }}% dibanding bulan lalu @else — · Belum ada pembanding bulan lalu @endif</div></article>
-            <article class="stat-card"><div class="stat-top"><span>Okupansi</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12M3 14h18M7 14V9h4v5"/></svg></span></div><div class="stat-value">@if($roomCount){{ round($occupiedCount / $roomCount * 100) }}<small>%</small>@else — @endif</div><div class="stat-note">{{ $roomCount ? $occupiedCount.' dari '.$roomCount.' kamar terisi' : 'Data hunian belum tersedia untuk periode ini' }}</div></article>
-            <article class="stat-card"><div class="stat-top"><span>Sewa belum tercatat · perkiraan</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19m-14 5h4"/></svg></span></div><div class="stat-value stat-money">Rp {{ number_format($unpaidTotal, 0, ',', '.') }}</div><div class="stat-note">{{ $periodUnpaidCount }} penghuni · dihitung dari tarif kamar saat ini</div></article>
-            <article class="stat-card"><div class="stat-top"><span>Kamar tersedia</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5h16v16M8 9h8M8 13h3m2 0h3M8 17h8"/></svg></span></div><div class="stat-value">{{ $roomCount ? max(0, $roomCount - $occupiedCount) : '—' }}</div><div class="stat-note">{{ $roomCount ? 'Dari '.$roomCount.' kamar' : 'Data hunian belum tersedia untuk periode ini' }}</div></article>
+        <section class="stats-grid" aria-label="Ringkasan kos">
+            <a class="stat-card stat-card-link stat-income" href="{{ route('payments.index', ['period' => $period]) }}" aria-label="Lihat pembayaran periode {{ \Carbon\Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y') }}">
+                <div class="stat-top"><span>Pemasukan · {{ \Carbon\Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y') }}</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 14l4-4 3 3 6-7"/></svg></span></div><div class="stat-value stat-money">Rp {{ number_format($income, 0, ',', '.') }}</div><div class="stat-note">@if($lastMonthIncome > 0){{ $income >= $lastMonthIncome ? 'Naik' : 'Turun' }} {{ number_format(abs(($income - $lastMonthIncome) / $lastMonthIncome * 100), 1, ',', '.') }}% dibanding bulan lalu @else — · Belum ada pembanding bulan lalu @endif</div>
+            </a>
+            <a class="stat-card stat-card-link" href="{{ route('tenants.index', ['contract' => 'ending']) }}"><div class="stat-top"><span>Kontrak berakhir · 30 hari</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-12 4h3m-3 3h6"/></svg></span></div><div class="stat-value">{{ $endingContracts->count() }}</div><div class="stat-note">{{ $endingContracts->isNotEmpty() ? 'Perlu ditinjau sebelum kontrak berakhir' : 'Tidak ada kontrak yang segera berakhir' }}</div></a>
+            <a class="stat-card stat-card-link" href="#followup-unpaid"><div class="stat-top"><span>Sewa belum tercatat · perkiraan</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19m-14 5h4"/></svg></span></div><div class="stat-value stat-money">Rp {{ number_format($unpaidTotal, 0, ',', '.') }}</div><div class="stat-note">{{ $periodUnpaidCount }} penghuni · dihitung dari tarif kamar saat ini</div></a>
+            <a class="stat-card stat-card-link" href="{{ route('rooms.index', array_filter(['availability' => 'available', 'type' => $roomType, 'bathroom' => $bathroom])) }}"><div class="stat-top"><span>Kamar tersedia</span><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5h16v16M8 9h8M8 13h3m2 0h3M8 17h8"/></svg></span></div><div class="stat-value">{{ $currentRoomCount ? $availableRoomCount : '—' }}</div><div class="stat-note">{{ $currentRoomCount ? 'Dari '.$currentRoomCount.' kamar saat ini' : 'Belum ada data kamar' }}</div></a>
         </section>
         <p class="source-note">KPI SIE hanya menghitung pembayaran operasional. Data sintetis tidak disertakan.</p>
 
         <section class="analytics-grid" aria-label="Analisis periode terpilih">
             <article class="panel analytics-card"><div class="panel-heading"><div><h2>Tren pemasukan</h2><p>Enam bulan sampai {{ \Carbon\Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y') }}</p></div></div>
                 @php($maxIncome = max(1, ...$incomeTrend))
-                <div class="income-chart" role="img" aria-label="Grafik tren pemasukan enam bulan: @foreach($trendLabels as $i => $label){{ $label }} Rp {{ number_format($incomeTrend[$i], 0, ',', '.') }}@if(!$loop->last); @endif @endforeach">
-                    @foreach($incomeTrend as $i => $amount)<div class="chart-column {{ $loop->last ? 'is-current' : '' }}"><div class="chart-track" title="{{ $trendLabels[$i] }}: Rp {{ number_format($amount, 0, ',', '.') }}"><span class="chart-bar {{ $loop->last ? 'current' : '' }}" style="--bar-height: {{ max(3, (int) round($amount / $maxIncome * 100)) }}%"></span></div><span class="chart-month">{{ $trendLabels[$i] }}</span><small title="Rp {{ number_format($amount, 0, ',', '.') }}">Rp {{ number_format($amount, 0, ',', '.') }}</small></div>@endforeach
+                <div class="income-chart" role="group" aria-label="Pilih bulan untuk melihat pembayaran">
+                    @foreach($incomeTrend as $i => $amount)@php($chartPeriod = \Carbon\CarbonImmutable::createFromFormat('!Y-m-d', $period.'-01')->subMonths(5 - $i)->format('Y-m'))<a class="chart-column {{ $loop->last ? 'is-current' : '' }}" href="{{ route('payments.index', ['period' => $chartPeriod]) }}" aria-label="Lihat pembayaran {{ $trendLabels[$i] }}, Rp {{ number_format($amount, 0, ',', '.') }}"><div class="chart-track" title="{{ $trendLabels[$i] }}: Rp {{ number_format($amount, 0, ',', '.') }}"><span class="chart-bar {{ $loop->last ? 'current' : '' }}" style="--bar-height: {{ max(3, (int) round($amount / $maxIncome * 100)) }}%"></span></div><span class="chart-month">{{ $trendLabels[$i] }}</span><small title="Rp {{ number_format($amount, 0, ',', '.') }}">Rp {{ number_format($amount, 0, ',', '.') }}</small></a>@endforeach
                 </div>
             </article>
             <article class="panel analytics-card"><div class="panel-heading"><div><h2>Pembayaran tepat waktu</h2><p>Penghuni dengan tanggal jatuh tempo tercatat</p></div></div>
@@ -66,12 +105,12 @@
         </section>
         <div class="dashboard-grid">
             <section class="panel room-panel" aria-labelledby="room-summary-title">
-                <div class="panel-heading"><div><h2 id="room-summary-title">Status kamar</h2><p>{{ $rooms->count() }} kamar · kondisi terkini</p></div><a class="text-link" href="{{ route('rooms.index') }}">Kelola kamar</a></div>
+                <div class="panel-heading"><div><h2 id="room-summary-title">Status kamar</h2><p>{{ $rooms->count() }} kamar · kondisi terkini</p></div><a class="text-link" href="{{ route('rooms.index', array_filter(['type' => $roomType, 'bathroom' => $bathroom])) }}">Kelola kamar</a></div>
                 @if($rooms->isEmpty())<div class="empty-state compact"><b>Belum ada kamar</b><p>Tambahkan kamar untuk melihat statusnya di sini.</p><a class="button primary" href="{{ route('rooms.index') }}#form-kamar">Tambah kamar</a></div>@else
                 <div class="dashboard-room-carousel" data-dashboard-room-carousel>
                     <div class="dashboard-room-viewport" data-dashboard-room-viewport tabindex="0" aria-label="Daftar kamar. Gunakan tombol panah kiri dan kanan untuk berpindah kolom.">
                         <div class="dashboard-room-track" data-dashboard-room-track>
-                            @foreach($rooms->chunk(2) as $roomColumn)<div class="dashboard-room-column">@foreach($roomColumn as $room)<article class="dashboard-room-card"><div class="room-card-topline"><span class="room-avatar">{{ substr($room->name, -2) }}</span><span class="status {{ $room->active_tenants_count ? 'occupied' : 'available' }}"><i></i>{{ $room->active_tenants_count ? 'Terisi' : 'Tersedia' }}</span></div><b>{{ $room->name }}</b><span class="dashboard-room-tenant">{{ $room->tenants->first()?->name ?? 'Belum ada penghuni' }}</span><small>Rp {{ number_format($room->price, 0, ',', '.') }} / bulan</small></article>@endforeach</div>@endforeach
+                            @foreach($rooms->chunk(2) as $roomColumn)<div class="dashboard-room-column">@foreach($roomColumn as $room)<a class="dashboard-room-card" href="{{ route('rooms.show', $room) }}" aria-label="Buka detail {{ $room->name }}"><div class="room-card-topline"><span class="room-avatar">{{ substr($room->name, -2) }}</span><span class="status {{ $room->active_tenants_count ? 'occupied' : 'available' }}"><i></i>{{ $room->active_tenants_count ? 'Terisi' : 'Tersedia' }}</span></div><b>{{ $room->name }}</b><span class="dashboard-room-tenant">{{ $room->tenants->first()?->name ?? 'Belum ada penghuni' }}</span><small>Rp {{ number_format($room->price, 0, ',', '.') }} / bulan</small><span class="dashboard-room-open">Lihat detail <span aria-hidden="true">→</span></span></a>@endforeach</div>@endforeach
                         </div>
                     </div>
                     <div class="dashboard-room-controls" data-dashboard-room-controls hidden><button class="icon-button" type="button" data-dashboard-room-prev aria-label="Geser kamar ke kiri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button class="icon-button" type="button" data-dashboard-room-next aria-label="Geser kamar ke kanan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
@@ -82,9 +121,9 @@
             <div class="dashboard-side-stack">
                 <section class="panel action-panel" aria-labelledby="followup-title"><div class="panel-heading"><div><h2 id="followup-title">Tindak lanjut</h2><p>Per hari ini · pembayaran periode {{ now()->translatedFormat('F Y') }}</p></div></div>
                     @if($unpaidTenants->isEmpty() && $dueSoonTenants->isEmpty() && $endingContracts->isEmpty())<div class="empty-state compact"><b>Tidak ada tindak lanjut</b><p>Tagihan dan kontrak penghuni aktif tidak membutuhkan perhatian saat ini.</p></div>@endif
-                    @if($unpaidTenants->isNotEmpty())<div class="followup-heading">Pembayaran belum tercatat · {{ $unpaidTenants->count() }}</div>@foreach($unpaidTenants as $tenant)<div class="room-row"><div class="room-avatar">{{ substr($tenant->room?->name ?? $tenant->room_name ?? '—', -2) }}</div><div class="room-info"><b>{{ $tenant->name }}</b><span>{{ $tenant->room?->name ?? $tenant->room_name ?? 'Kamar dihapus' }} · jatuh tempo tgl. {{ $tenant->due_day ?? '—' }}</span></div><span class="status {{ $tenant->due_day && now()->day > $tenant->due_day ? 'overdue' : 'info' }}"><i></i>{{ $tenant->due_day && now()->day > $tenant->due_day ? 'Terlambat' : 'Belum tercatat' }}</span></div>@endforeach @endif
+                    @if($unpaidTenants->isNotEmpty())<div class="followup-heading" id="followup-unpaid">Pembayaran belum tercatat · {{ $unpaidTenants->count() }}</div>@foreach($unpaidTenants as $tenant)<a class="room-row followup-row-link" href="{{ $tenant->room ? route('rooms.show', $tenant->room) : route('tenants.index') }}"><div class="room-avatar">{{ substr($tenant->room?->name ?? $tenant->room_name ?? '—', -2) }}</div><div class="room-info"><b>{{ $tenant->name }}</b><span>{{ $tenant->room?->name ?? $tenant->room_name ?? 'Kamar dihapus' }} · jatuh tempo tgl. {{ $tenant->due_day ?? '—' }}</span></div><span class="status {{ $tenant->due_day && now()->day > $tenant->due_day ? 'overdue' : 'info' }}"><i></i>{{ $tenant->due_day && now()->day > $tenant->due_day ? 'Terlambat' : 'Belum tercatat' }}</span></a>@endforeach @endif
                     @if($dueSoonTenants->isNotEmpty())<div class="followup-heading">Jatuh tempo 7 hari ke depan</div>@foreach($dueSoonTenants as $tenant)<div class="room-row"><div class="room-avatar">{{ substr($tenant->room?->name ?? '—', -2) }}</div><div class="room-info"><b>{{ $tenant->name }}</b><span>{{ $tenant->room?->name ?? 'Kamar dihapus' }} · {{ $tenant->next_due_at->translatedFormat('d M Y') }}</span></div><span class="status warning"><i></i>Jatuh tempo</span></div>@endforeach @endif
-                    @if($endingContracts->isNotEmpty())<div class="followup-heading">Kontrak berakhir 30 hari ke depan</div>@foreach($endingContracts as $tenant)<div class="room-row"><div class="room-avatar">{{ substr($tenant->room?->name ?? '—', -2) }}</div><div class="room-info"><b>{{ $tenant->name }}</b><span>{{ $tenant->room?->name ?? 'Kamar dihapus' }} · {{ $tenant->contract_ends_at->translatedFormat('d M Y') }}</span></div><span class="status warning"><i></i>Segera habis</span></div>@endforeach @endif
+                    @if($endingContracts->isNotEmpty())<div class="followup-heading" id="followup-contracts">Kontrak berakhir 30 hari ke depan</div>@foreach($endingContracts as $tenant)<a class="room-row followup-row-link" href="{{ $tenant->room ? route('rooms.show', $tenant->room) : route('tenants.index') }}"><div class="room-avatar">{{ substr($tenant->room?->name ?? '—', -2) }}</div><div class="room-info"><b>{{ $tenant->name }}</b><span>{{ $tenant->room?->name ?? 'Kamar dihapus' }} · {{ $tenant->contract_ends_at->translatedFormat('d M Y') }}</span></div><span class="status warning"><i></i>Segera habis</span></a>@endforeach @endif
                     <a class="text-link action-link" href="{{ route('payments.index') }}">Lihat pembayaran</a>
                 </section>
                 <section class="panel payment-panel" aria-labelledby="recent-payments-title"><div class="panel-heading"><div><h2 id="recent-payments-title">Pembayaran terbaru</h2><p>Periode {{ \Carbon\Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y') }}</p></div></div>

@@ -9,10 +9,36 @@ use Illuminate\Support\Facades\DB;
 
 class OperationalSimulationData
 {
+    /** Returns the latest imported simulation workbook without touching operational records. */
+    public function latestWhatIfDataset(): ?array
+    {
+        $dataset = DB::table('sim_datasets')->where('source', 'whatif')->orderByDesc('imported_at')->first();
+        if (!$dataset) return null;
+
+        $records = [];
+        foreach (DB::table('sim_records')->where('sim_dataset_id', $dataset->id)->orderBy('sheet')->orderBy('row_number')->get() as $row) {
+            $records[$row->sheet][] = ['row_number' => $row->row_number, 'data' => (array) json_decode($row->data, true)];
+        }
+        $hasCosts = !empty($records['Biaya_Tetap']) && !empty($records['Biaya_Variabel']);
+        $latestCostMonth = collect($records['Biaya_Tetap'] ?? [])->map(fn ($row) => (string) ($row['data']['Bulan'] ?? ''))->max();
+        $profile = $hasCosts ? (object) ['version' => 'Excel', 'effective_at' => $latestCostMonth ?: now('Asia/Jakarta')->toDateString()] : null;
+
+        return [
+            'dataset' => $dataset,
+            'records' => $records,
+            'profile' => $profile,
+            'history_months' => count($records['Biaya_Tetap'] ?? []),
+            'competitor_snapshot' => !empty($records['Kompetitor_3km']) ? $dataset : null,
+            'parameter_snapshot' => !empty($records['Param_Skenario']) ? $dataset : null,
+            'warnings' => json_decode($dataset->warnings ?: '[]', true) ?: [],
+        ];
+    }
+
     public function records(): array
     {
         $rooms = Room::query()->orderBy('id')->get();
         $tenants = Tenant::where('source', '!=', 'sintetis')->with('room')->orderBy('started_at')->get();
+        $tenantNames = $tenants->keyBy('id')->map(fn ($tenant) => $tenant->name);
         $contracts = DB::table('tenant_contracts')->where('source', '!=', 'sintetis')->orderBy('started_at')->get();
         $now = CarbonImmutable::now('Asia/Jakarta')->startOfMonth();
         $first = $tenants->min('started_at');
@@ -20,7 +46,7 @@ class OperationalSimulationData
         if ($start->lt($now->subMonths(23))) $start = $now->subMonths(23);
 
         $roomRows = $rooms->map(fn ($room) => ['row_number'=>$room->id, 'data'=>[
-            'id_kamar'=>(string)$room->id, 'tipe'=>$room->ac_type ?? '', 'kamar_mandi'=>$room->bathroom ?? '',
+            'id_kamar'=>(string)$room->id, 'nama'=>$room->name, 'tipe'=>$room->ac_type ?? '', 'kamar_mandi'=>$room->bathroom ?? '',
             'ukuran_m2'=>$room->size_m2 ?? 0, 'lantai'=>$room->floor ?? 0,
             'tarif_normal_per_bulan'=>(int)$room->price, 'status'=>'Aktif',
         ]])->all();
@@ -33,7 +59,7 @@ class OperationalSimulationData
                 if ($contract->tenant_id !== null) $coveredTenants[$contract->tenant_id]=true;
                 $contractRows[] = ['row_number'=>$contract->id,'data'=>[
                     'id_kontrak'=>(string)$contract->id,'id_kamar'=>(string)$contract->room_id,
-                    'id_penghuni'=>(string)($contract->tenant_id ?? $contract->tenant_code ?? $contract->imported_code),'tgl_mulai'=>$contract->started_at,
+                    'id_penghuni'=>(string)($contract->tenant_id ?? $contract->tenant_code ?? $contract->imported_code),'nama_penghuni'=>$tenantNames[$contract->tenant_id] ?? ($contract->tenant_code ?? $contract->imported_code),'tgl_mulai'=>$contract->started_at,
                     'tgl_selesai'=>$contract->ends_at ?? '9999-12-31','durasi_bln'=>$contract->duration_months ?? 12,
                     'tarif_per_bulan'=>(int)$contract->monthly_rent,'keputusan'=>$contract->decision,
                     'jenis_kontrak'=>$contract->kind,'tipe_kamar'=>$rooms->firstWhere('id',(int)$contract->room_id)?->ac_type ?? '',
@@ -46,7 +72,7 @@ class OperationalSimulationData
                 $duration = $tenant->contract_duration_months;
                 if (!$duration && $tenant->contract_ends_at) $duration = max(1, (int)CarbonImmutable::parse($tenant->started_at)->diffInMonths($tenant->contract_ends_at));
                 $contractRows[] = ['row_number'=>$tenant->id,'data'=>[
-                    'id_kontrak'=>(string)$tenant->id,'id_kamar'=>(string)$tenant->room_id,'id_penghuni'=>(string)$tenant->id,
+                    'id_kontrak'=>(string)$tenant->id,'id_kamar'=>(string)$tenant->room_id,'id_penghuni'=>(string)$tenant->id,'nama_penghuni'=>$tenant->name,
                     'tgl_mulai'=>$tenant->started_at->format('Y-m-d'),'tgl_selesai'=>$end,'durasi_bln'=>$duration ?? 12,
                     'tarif_per_bulan'=>(int)($tenant->monthly_rent ?? $tenant->room?->price ?? 0),
                     'keputusan'=>$tenant->renewal_decision ?? 'Belum diputuskan','jenis_kontrak'=>'Baru',
@@ -55,16 +81,14 @@ class OperationalSimulationData
         }
 
         $profile = DB::table('sim_cost_profiles')->whereDate('effective_at','<=',$now->toDateString())->orderByDesc('version')->first();
-        $competitorDataset = DB::table('sim_datasets')->whereIn('source', ['kompetitor', 'riil'])
+        $competitorDataset = DB::table('sim_datasets')->whereIn('source', ['kompetitor', 'whatif', 'riil'])
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('sim_records')->whereColumn('sim_records.sim_dataset_id', 'sim_datasets.id')->where('sheet', 'Kompetitor_3km'))
-            ->orderByRaw("CASE WHEN source = 'kompetitor' THEN 0 ELSE 1 END")
             ->orderByDesc('imported_at')->first();
         $competitors = $competitorDataset
             ? DB::table('sim_records')->where('sim_dataset_id', $competitorDataset->id)->where('sheet', 'Kompetitor_3km')->orderBy('row_number')->get()->map(fn ($row) => ['row_number' => $row->row_number, 'data' => (array) json_decode($row->data, true)])->all()
             : [];
-        $parameterDataset = DB::table('sim_datasets')->whereIn('source', ['parameter', 'riil'])
+        $parameterDataset = DB::table('sim_datasets')->whereIn('source', ['parameter', 'whatif', 'riil'])
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('sim_records')->whereColumn('sim_records.sim_dataset_id', 'sim_datasets.id')->where('sheet', 'Param_Skenario'))
-            ->orderByRaw("CASE WHEN source = 'parameter' THEN 0 ELSE 1 END")
             ->orderByDesc('imported_at')->first();
         $scenarioParameters = $parameterDataset
             ? DB::table('sim_records')->where('sim_dataset_id', $parameterDataset->id)->where('sheet', 'Param_Skenario')->orderBy('row_number')->get()->map(fn ($row) => ['row_number' => $row->row_number, 'data' => (array) json_decode($row->data, true)])->all()

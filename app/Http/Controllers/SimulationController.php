@@ -6,6 +6,7 @@ use App\Services\Simulasi\SimulationEngine;
 use App\Services\Simulasi\OperationalSimulationData;
 use App\Services\Simulasi\ScenarioXlsxExport;
 use App\Services\Simulasi\ImportCompetitors;
+use App\Services\Simulasi\RentIncreaseWhatIf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,9 +17,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SimulationController extends Controller
 {
-    public function index(Request $request, SimulationEngine $engine, OperationalSimulationData $operational): View
+    public function index(Request $request, SimulationEngine $engine, OperationalSimulationData $operational, RentIncreaseWhatIf $whatIf): View
     {
-        $data = $operational->records();
+        $data = $this->simulationData($operational);
         $records = $data['records'];
         $visibleScenarios = config('simulasi.visible_scenarios', ['increase']);
         $saved = DB::table('sim_scenarios')->whereNull('sim_dataset_id')->whereIn('type', $visibleScenarios)->latest()->limit(30)->get();
@@ -32,20 +33,52 @@ class SimulationController extends Controller
         $renovationDefaults=$engine->renovationDefaults($records,$request->query('package','kosmetik'));
         $renovationOptions=[];foreach(array_keys(config('simulasi.renovation')) as $package)$renovationOptions[$package]=$engine->renovationDefaults($records,$package);
         $compare = collect($request->query('compare', []))->take(3)->map(fn ($id) => $saved->firstWhere('id', (int) $id))->filter();
-        $readiness = $this->readiness($data, $baseline);
+        $readiness = $this->readiness($data);
         $competitorSnapshot = $data['competitor_snapshot'];
         $parameterSnapshot = $data['parameter_snapshot'];
         $profile = $data['profile'];
         $result=$reopened?json_decode($reopened->results,true):null;$parameters=$reopenedParameters;
-        return view('simulations.index', compact('records','period','baseline','scenario','saved','compare','renovationDefaults','renovationOptions','readiness','profile','competitorSnapshot','parameterSnapshot','result','parameters'));
+        if (!$reopened) {
+            $parameters = ['scenario'=>'increase','period'=>$period,'increase_type'=>'percent','increase'=>10,
+                'effective_month'=>now('Asia/Jakarta')->format('Y-m'),'application_mode'=>'renewal','horizon'=>12,
+                'vacancy_months'=>1,'rounding'=>0,'include_new_tenant_impact'=>'1','response'=>'basis','segment'=>'semua'];
+            $submittedParameters = $request->session()->get('simulation_parameters');
+            if (is_array($submittedParameters)
+                && ($submittedParameters['scenario'] ?? null) === $scenario
+                && (int) ($submittedParameters['period'] ?? 0) === $period) {
+                $parameters = array_merge($parameters, $submittedParameters);
+            }
+            $result = $whatIf->calculate($baseline, $records, $parameters);
+            $result['profit_available'] = (bool) $data['profile'];
+            $result['confidence'] = $readiness['confidence'];
+        } else {
+            $parameters = array_merge([
+                'scenario'=>'increase', 'period'=>$period, 'increase_type'=>'percent', 'increase'=>5,
+                'effective_month'=>now('Asia/Jakarta')->format('Y-m'), 'application_mode'=>'renewal',
+                'horizon'=>12, 'vacancy_months'=>1, 'rounding'=>0,
+                'include_new_tenant_impact'=>'1', 'response'=>'basis',
+            ], $reopenedParameters ?? []);
+            $result = $whatIf->calculate($baseline, $records, $parameters);
+            $result['profit_available'] = (bool) $profile;
+            $result['confidence'] = $readiness['confidence'];
+        }
+        $source_label = $data['source_label'] ?? 'data operasional KosKita';
+        return view('simulations.index', compact('records','period','baseline','scenario','saved','compare','renovationDefaults','renovationOptions','readiness','profile','competitorSnapshot','parameterSnapshot','result','parameters','source_label'));
     }
 
     public function calculate(Request $request, SimulationEngine $engine, OperationalSimulationData $operational)
     {
         $validated = $request->validate([
             'scenario'=>['required',Rule::in(config('simulasi.visible_scenarios', ['increase']))], 'period'=>['required','integer',Rule::in([3,6,12,24])],
+            'increase_type'=>['required',Rule::in(['percent','nominal'])], 'increase'=>['required','numeric','min:0'],
+            'effective_month'=>['required','date_format:Y-m','after_or_equal:'.now('Asia/Jakarta')->format('Y-m')],
+            'application_mode'=>['required',Rule::in(['renewal','direct'])],
+            'horizon'=>['required','integer',Rule::in([3,6,12,24])],
+            'vacancy_months'=>['required','numeric','between:0,24'],
+            'rounding'=>['required','integer',Rule::in([0,5000,10000])],
+            'include_new_tenant_impact'=>['required',Rule::in(['0','1'])],
             'occupancy_drop'=>['nullable','numeric','between:0,100'], 'fixed_increase'=>['nullable','numeric','between:0,300'],
-            'variable_increase'=>['nullable','numeric','between:0,300'], 'increase'=>['nullable','numeric','between:0,20'],
+            'variable_increase'=>['nullable','numeric','between:0,300'],
             'segment'=>['nullable',Rule::in(['semua','AC','Non-AC'])], 'response'=>['nullable',Rule::in(['rendah','basis','tinggi'])],
             'package'=>['nullable',Rule::in(['kosmetik','sedang','berat','tambah_ac','tambah_kamar_mandi'])],
             'discount_rate'=>['nullable','numeric','between:0,100'], 'seed'=>['nullable','integer','min:1','max:2147483647'],
@@ -54,24 +87,13 @@ class SimulationController extends Controller
             'vacancy_min'=>['required_if:scenario,renovation','nullable','integer','min:0'],'vacancy_mode'=>['required_if:scenario,renovation','nullable','integer','min:0'],'vacancy_max'=>['required_if:scenario,renovation','nullable','integer','min:0'],
             'premium_min'=>['required_if:scenario,renovation','nullable','numeric','between:0,100'],'premium_mode'=>['required_if:scenario,renovation','nullable','numeric','between:0,100'],'premium_max'=>['required_if:scenario,renovation','nullable','numeric','between:0,100'],
         ], [], ['occupancy_drop'=>'penurunan jumlah kamar terisi','fixed_increase'=>'kenaikan biaya tetap','variable_increase'=>'kenaikan biaya per kamar','increase'=>'kenaikan tarif','discount_rate'=>'perkiraan kenaikan nilai uang per tahun']);
-        $this->validateDistributions($validated);
-        $data=$operational->records(); $records=$data['records'];
-        $base=$engine->baseline($records,$validated['period']);
-        $this->validateDatasetRoom($validated,$records);
-        $seed=(int)($validated['seed']??config('simulasi.default_seed'));
-        $result=match($validated['scenario']) {
-            'stress'=>$engine->stress($base,((float)($validated['occupancy_drop']??0))/100,((float)($validated['fixed_increase']??0))/100,((float)($validated['variable_increase']??0))/100),
-            'increase'=>$engine->rentIncrease($base,$records,(float)($validated['increase']??0)/100,$validated['segment']??'semua',$validated['response']??'basis',$seed),
-            'renovation'=>$engine->renovation($base,$records,$validated,$seed,(float)($validated['discount_rate']??0)/100),
-        };
-        $readiness=$this->readiness($data,$base);$profile=$data['profile'];$competitorSnapshot=$data['competitor_snapshot'];$parameterSnapshot=$data['parameter_snapshot'];
-        $result['confidence']=$readiness['confidence'];
-        $result['assumptions']=['sumber'=>'Data operasional aplikasi','respons_harga'=>$data['parameter_snapshot']?->filename ? 'Parameter impor: '.$data['parameter_snapshot']->filename.' (asumsi workbook)' : 'Asumsi bawaan aplikasi','keyakinan'=>$readiness['confidence'],...($result['assumptions']??[])];
-        return view('simulations.index', ['records'=>$records,'period'=>$validated['period'],'baseline'=>$base,
-            'scenario'=>$validated['scenario'],'saved'=>DB::table('sim_scenarios')->whereNull('sim_dataset_id')->whereIn('type', config('simulasi.visible_scenarios', ['increase']))->latest()->limit(30)->get(),'compare'=>collect(),'renovationDefaults'=>$engine->renovationDefaults($records,$validated['package']??'kosmetik'),
-            'readiness'=>$readiness,'profile'=>$profile,'competitorSnapshot'=>$competitorSnapshot,'parameterSnapshot'=>$parameterSnapshot,
-            'renovationOptions'=>collect(array_keys(config('simulasi.renovation')))->mapWithKeys(fn($package)=>[$package=>$engine->renovationDefaults($records,$package)])->all(),
-            'result'=>$result,'parameters'=>$validated]);
+        $data=$this->simulationData($operational); $records=$data['records'];
+        $base=$engine->baseline($records,(int) $validated['period']);
+        $this->validateIncreaseValue($validated, $base);
+        return redirect()->route('simulations.index', [
+            'scenario' => $validated['scenario'],
+            'period' => $validated['period'],
+        ])->with('simulation_parameters', $validated);
     }
 
     public function competitorTemplate()
@@ -96,30 +118,34 @@ class SimulationController extends Controller
         return redirect()->route('simulations.index')->with('status', $message);
     }
 
-    public function save(Request $request, SimulationEngine $engine, OperationalSimulationData $operational)
+    public function save(Request $request, SimulationEngine $engine, OperationalSimulationData $operational, RentIncreaseWhatIf $whatIf)
     {
         $data=$request->validate([
             'name'=>['required','string','max:120'],'scenario'=>['required',Rule::in(config('simulasi.visible_scenarios', ['increase']))],
-            'period'=>['required','integer',Rule::in([3,6,12,24])], 'occupancy_drop'=>['nullable','numeric','between:0,100'],
-            'fixed_increase'=>['nullable','numeric','between:0,300'],'variable_increase'=>['nullable','numeric','between:0,300'],
-            'increase'=>['nullable','numeric','between:0,20'],'segment'=>['nullable',Rule::in(['semua','AC','Non-AC'])],
-            'response'=>['nullable',Rule::in(['rendah','basis','tinggi'])],'package'=>['nullable',Rule::in(['kosmetik','sedang','berat','tambah_ac','tambah_kamar_mandi'])],
-            'discount_rate'=>['nullable','numeric','between:0,100'],'seed'=>['nullable','integer','min:1','max:2147483647'],
-            'room_id'=>['required_if:scenario,renovation','nullable','string','max:80'],
-            'cost_min'=>['required_if:scenario,renovation','nullable','integer','min:0'],'cost_mode'=>['required_if:scenario,renovation','nullable','integer','min:0'],'cost_max'=>['required_if:scenario,renovation','nullable','integer','min:0'],
-            'vacancy_min'=>['required_if:scenario,renovation','nullable','integer','min:0'],'vacancy_mode'=>['required_if:scenario,renovation','nullable','integer','min:0'],'vacancy_max'=>['required_if:scenario,renovation','nullable','integer','min:0'],
-            'premium_min'=>['required_if:scenario,renovation','nullable','numeric','between:0,100'],'premium_mode'=>['required_if:scenario,renovation','nullable','numeric','between:0,100'],'premium_max'=>['required_if:scenario,renovation','nullable','numeric','between:0,100'],
+            'period'=>['required','integer',Rule::in([3,6,12,24])],
+            'increase_type'=>['required',Rule::in(['percent','nominal'])], 'increase'=>['required','numeric','min:0'],
+            'effective_month'=>['required','date_format:Y-m','after_or_equal:'.now('Asia/Jakarta')->format('Y-m')],
+            'application_mode'=>['required',Rule::in(['renewal','direct'])],
+            'horizon'=>['required','integer',Rule::in([3,6,12,24])],
+            'vacancy_months'=>['required','numeric','between:0,24'],
+            'rounding'=>['required','integer',Rule::in([0,5000,10000])],
+            'include_new_tenant_impact'=>['required',Rule::in(['0','1'])],
+            'response'=>['required',Rule::in(['rendah','basis','tinggi'])],
+            'segment'=>['required',Rule::in(['semua','AC','Non-AC'])],
         ]);
-        $this->validateDistributions($data);
-        $records=$operational->records()['records'];
-        $this->validateDatasetRoom($data,$records);
-        $this->storeScenario($engine,$data,$records);
+        $simulationData=$this->simulationData($operational); $records=$simulationData['records'];
+        $base=$engine->baseline($records,(int)$data['period']);
+        $this->validateIncreaseValue($data, $base);
+        $result=$whatIf->calculate($base,$records,$data);
+        $result['profit_available']=(bool) $simulationData['profile'];
+        $result['assumptions']['source_data_file']=$simulationData['parameter_snapshot']?->filename;
+        DB::table('sim_scenarios')->insert(['sim_dataset_id'=>null,'sim_cost_profile_id'=>$this->currentCostProfileVersion() ? DB::table('sim_cost_profiles')->where('version',$this->currentCostProfileVersion())->value('id') : null,'user_id'=>auth()->id(),'name'=>$data['name'],'type'=>'increase','parameters'=>json_encode($data),'results'=>json_encode($result),'created_at'=>now(),'updated_at'=>now()]);
         return redirect()->route('simulations.index',['scenario'=>$data['scenario']])->with('status','Skenario disimpan.');
     }
 
-    public function status(OperationalSimulationData $operational, SimulationEngine $engine): View
+    public function status(OperationalSimulationData $operational): View
     {
-        $data=$operational->records();$baseline=$engine->baseline($data['records'],12);$readiness=$this->readiness($data,$baseline);$profile=$data['profile'];
+        $data=$operational->records();$readiness=$this->readiness($data);$profile=$data['profile'];
         return view('simulations.status',compact('readiness','profile','data'));
     }
 
@@ -186,34 +212,111 @@ class SimulationController extends Controller
         if(!$valid)throw ValidationException::withMessages(['room_id'=>'Pilih kamar aktif dari data KosKita.']);
     }
 
-    private function readiness(array $data, array $baseline): array
+    private function readiness(array $data): array
     {
         $rooms = collect($data['records']['Kamar'] ?? []);
-        $contracts = collect($data['records']['Kontrak_Penghuni'] ?? [])->pluck('data');
-        $decided = $contracts->whereIn('keputusan',['Diperpanjang','Tidak diperpanjang'])->count();
-        $roomComplete = $rooms->filter(fn($row)=>!empty($row['data']['tipe'])&&!empty($row['data']['kamar_mandi']))->count();
-        $months=(int)$data['history_months'];$profile=(bool)$data['profile'];
-        $responsePoints=collect($data['records']['Param_Skenario'] ?? [])->filter(fn($row)=>is_numeric($row['data']['cells'][0] ?? null))->count();
-        $groups=[
-            ['label'=>'Kamar dan tarif','ready'=>$rooms->count()>0&&$roomComplete===$rooms->count(),'partial'=>$roomComplete>0,'detail'=>$roomComplete.' dari '.$rooms->count().' kamar memiliki tipe dan kamar mandi','source'=>'Aplikasi'],
-            ['label'=>'Riwayat kamar terisi','ready'=>$months>=6,'partial'=>$months>0,'detail'=>$months.' bulan dapat dihitung','source'=>'Aplikasi'],
-            ['label'=>'Perpanjangan kontrak','ready'=>$decided>=10,'partial'=>$decided>0,'detail'=>$decided.' keputusan perpanjangan tercatat','source'=>'Aplikasi'],
-            ['label'=>'Pengaruh kenaikan tarif','ready'=>false,'partial'=>$responsePoints>0,'detail'=>$responsePoints ? $responsePoints.' titik kenaikan tarif tersedia dari file impor; masih berupa perkiraan, belum dibandingkan dengan riwayat kos.':'Belum ada data riwayat tentang pengaruh kenaikan tarif; perkiraan bawaan digunakan','source'=>$responsePoints ? 'File Excel · perkiraan' : 'Perkiraan bawaan'],
-            ['label'=>'Rincian biaya','ready'=>$profile,'partial'=>false,'detail'=>$profile?'Versi '.$data['profile']->version.' · berlaku sejak '.Carbon::parse($data['profile']->effective_at)->translatedFormat('d M Y'):'Belum diisi','source'=>$profile?'Diisi manual':'Belum ada'],
-            ['label'=>'Kos pembanding','ready'=>count($data['records']['Kompetitor_3km'] ?? [])>0,'partial'=>false,'detail'=>count($data['records']['Kompetitor_3km'] ?? []).' data kos pada file terakhir','source'=>'File impor'],
+        $contracts = collect($data['records']['Kontrak_Penghuni'] ?? [])->map(fn ($row) => $row['data'] ?? $row);
+        $validContracts = $contracts->filter(fn ($contract) => !empty($contract['id_kamar']) && !empty($contract['tgl_mulai']) && !empty($contract['tgl_selesai']))->count();
+        $roomComplete = $rooms->filter(fn ($row) => !empty(($row['data'] ?? $row)['tipe']))->count();
+        $months = (int) ($data['history_months'] ?? 0);
+        $profile = (bool) ($data['profile'] ?? null);
+        $responsePoints = collect($data['records']['Param_Skenario'] ?? [])
+            ->filter(fn ($row) => is_numeric(($row['data'] ?? $row)['cells'][0] ?? null))->count();
+        $roomCount = $rooms->count();
+        $roomTypesReady = $roomCount > 0 && $roomComplete === $roomCount;
+        $groups = [
+            [
+                'label' => 'Kamar dan tipe',
+                'ready' => $roomTypesReady,
+                'partial' => $roomComplete > 0,
+                'detail' => $roomComplete.' dari '.$roomCount.' kamar memiliki tipe AC atau Non-AC.',
+                'source' => $data['source_label'] ?? 'Data operasional KosKita',
+            ],
+            [
+                'label' => 'Cakupan baseline bulanan',
+                'ready' => $months >= 12,
+                'partial' => $months > 0,
+                'detail' => $months.' bulan tersedia untuk menghitung kondisi awal.',
+                'source' => $data['source_label'] ?? 'Data operasional KosKita',
+            ],
+            [
+                'label' => 'Data kontrak',
+                'ready' => $validContracts > 0 && $validContracts === $contracts->count(),
+                'partial' => $validContracts > 0,
+                'detail' => $validContracts.' dari '.$contracts->count().' catatan kontrak memiliki kamar dan tanggal yang dapat dihitung.',
+                'source' => $data['source_label'] ?? 'Data operasional KosKita',
+            ],
+            [
+                'label' => 'Respons penghuni',
+                'ready' => false,
+                'partial' => $responsePoints > 0,
+                'assumption' => true,
+                'detail' => $responsePoints
+                    ? $responsePoints.' tingkat respons tersedia sebagai asumsi pada file simulasi; belum dikalibrasi dengan riwayat kenaikan tarif KosKita.'
+                    : 'Belum ada riwayat respons kenaikan tarif; simulasi memakai asumsi bawaan.',
+                'source' => $responsePoints ? 'Asumsi dari file simulasi' : 'Asumsi bawaan',
+            ],
+            [
+                'label' => 'Rincian biaya',
+                'ready' => $profile,
+                'partial' => false,
+                'detail' => $profile
+                    ? 'Versi '.$data['profile']->version.' · berlaku sejak '.Carbon::parse($data['profile']->effective_at)->translatedFormat('d M Y').'.'
+                    : 'Belum diisi; hasil laba dan titik impas belum dapat dihitung.',
+                'source' => $profile ? ($data['source_label'] ?? 'Diisi manual') : 'Belum ada',
+            ],
         ];
-        $confidence=$months>=12&&$decided>=20?'Tinggi':($months>=6&&$decided>=10?'Sedang':'Rendah');
-        $responseCalibrated=false;
-        if(!$profile||$roomComplete!==$rooms->count()||!$rooms->count()||!$responseCalibrated)$confidence='Rendah';
-        $gaps=[];foreach($groups as $group)if(!$group['ready']&&!in_array($group['label'],['Kos pembanding'],true))$gaps[]=$group['detail'];
-        if(!$profile)$gaps[]='Isi rincian biaya agar laba dan jumlah kamar agar tidak rugi dapat dihitung.';
-        if($months<6)$gaps[]='Lengkapi riwayat penghuni; data saat ini kurang dari enam bulan.';
-        foreach($groups as &$group)$group['status']=$group['ready']?'Siap':($group['partial']?'Sebagian':'Belum');unset($group);
-        return ['groups'=>$groups,'confidence'=>$confidence,'decided_contracts'=>$decided,'months'=>$months,'gaps'=>array_values(array_unique($gaps))];
+
+        $confidence = $roomTypesReady && $months >= 12 && $validContracts > 0 && $profile ? 'Sedang' : 'Rendah';
+        $gaps = [];
+        if (!$roomCount) $gaps[] = 'Tambahkan data kamar untuk menghitung kapasitas kos.';
+        elseif (!$roomTypesReady) $gaps[] = 'Lengkapi tipe AC atau Non-AC pada data kamar.';
+        if ($months < 6) $gaps[] = 'Cakupan baseline kurang dari enam bulan.';
+        if ($validContracts === 0) $gaps[] = 'Lengkapi tanggal mulai dan akhir pada data kontrak agar dampak saat perpanjangan dapat dihitung.';
+        if (!$profile) $gaps[] = 'Isi rincian biaya agar perubahan laba dan titik impas dapat dihitung.';
+
+        foreach ($groups as &$group) {
+            $group['status'] = ($group['assumption'] ?? false)
+                ? 'Asumsi'
+                : ($group['ready'] ? 'Siap' : ($group['partial'] ? 'Sebagian' : 'Belum'));
+        }
+        unset($group);
+
+        return [
+            'groups' => $groups,
+            'confidence' => $confidence,
+            'contract_count' => $validContracts,
+            'months' => $months,
+            'gaps' => array_values(array_unique($gaps)),
+        ];
     }
 
     private function currentCostProfileVersion(): ?int
     {
         return DB::table('sim_cost_profiles')->whereDate('effective_at','<=',now('Asia/Jakarta')->toDateString())->orderByDesc('version')->value('version');
+    }
+
+    private function simulationData(OperationalSimulationData $operational): array
+    {
+        $data = $operational->records();
+        $workbook = $operational->latestWhatIfDataset();
+        if (!$workbook) return $data;
+
+        return array_replace($data, $workbook, [
+            'source_label' => 'File Excel · '.$workbook['dataset']->filename,
+            'costs_available' => (bool) $workbook['profile'],
+        ]);
+    }
+
+    private function validateIncreaseValue(array $input, array $baseline): void
+    {
+        $value = (float) $input['increase'];
+        $nominal = ($input['increase_type'] ?? 'percent') === 'nominal';
+        $maximum = $nominal ? (float) $baseline['average_rent'] * 0.20 : 20.0;
+        if ($value > $maximum) {
+            throw ValidationException::withMessages(['increase' => $nominal
+                ? 'Kenaikan nominal tidak boleh melebihi 20% dari tarif rata-rata.'
+                : 'Kenaikan tarif tidak boleh melebihi 20%.']);
+        }
     }
 }

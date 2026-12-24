@@ -9,6 +9,75 @@
         <a href="#form-kamar" class="button accent">Tambah kamar</a>
     </div>
 
+    <form class="room-list-filters" method="GET" action="{{ route('rooms.index') }}" aria-label="Filter kamar">
+        @if($roomId)<input type="hidden" name="room" value="{{ $roomId }}">@endif
+        <label id="room-filter-availability-label">
+            <span>Ketersediaan</span>
+            <div class="select-menu" data-select-menu data-optional>
+                <select class="select-native" name="availability" tabindex="-1" aria-hidden="true">
+                    <option value="" @selected(!$availability)>Semua kamar</option>
+                    <option value="available" @selected($availability === 'available')>Tersedia</option>
+                    <option value="occupied" @selected($availability === 'occupied')>Terisi</option>
+                </select>
+                <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="room-filter-availability-options" aria-labelledby="room-filter-availability-label room-filter-availability-value">
+                    <span id="room-filter-availability-value" data-select-value></span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="select-options" id="room-filter-availability-options" role="listbox" aria-label="Filter ketersediaan kamar" popover="manual" hidden>
+                    <button class="select-option" type="button" role="option" data-value="" aria-selected="{{ !$availability ? 'true' : 'false' }}"><span class="option-copy"><span>Semua kamar</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="available" aria-selected="{{ $availability === 'available' ? 'true' : 'false' }}"><span class="option-copy"><span>Tersedia</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="occupied" aria-selected="{{ $availability === 'occupied' ? 'true' : 'false' }}"><span class="option-copy"><span>Terisi</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                </div>
+            </div>
+        </label>
+        <label id="room-filter-type-label">
+            <span>Tipe kamar</span>
+            <div class="select-menu" data-select-menu data-optional>
+                <select class="select-native" name="type" tabindex="-1" aria-hidden="true">
+                    <option value="" @selected(!$type)>Semua tipe</option>
+                    <option value="AC" @selected($type === 'AC')>AC</option>
+                    <option value="Non-AC" @selected($type === 'Non-AC')>Non-AC</option>
+                    <option value="unassigned" @selected($type === 'unassigned')>Belum ditentukan</option>
+                </select>
+                <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="room-filter-type-options" aria-labelledby="room-filter-type-label room-filter-type-value">
+                    <span id="room-filter-type-value" data-select-value></span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="select-options" id="room-filter-type-options" role="listbox" aria-label="Filter tipe kamar" popover="manual" hidden>
+                    <button class="select-option" type="button" role="option" data-value="" aria-selected="{{ !$type ? 'true' : 'false' }}"><span class="option-copy"><span>Semua tipe</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="AC" aria-selected="{{ $type === 'AC' ? 'true' : 'false' }}"><span class="option-copy"><span>AC</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="Non-AC" aria-selected="{{ $type === 'Non-AC' ? 'true' : 'false' }}"><span class="option-copy"><span>Non-AC</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="unassigned" aria-selected="{{ $type === 'unassigned' ? 'true' : 'false' }}"><span class="option-copy"><span>Belum ditentukan</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                </div>
+            </div>
+        </label>
+        <label id="room-filter-bathroom-label">
+            <span>Kamar mandi</span>
+            <div class="select-menu" data-select-menu data-optional>
+                <select class="select-native" name="bathroom" tabindex="-1" aria-hidden="true">
+                    <option value="" @selected(!$bathroom)>Semua fasilitas</option>
+                    <option value="Dalam" @selected($bathroom === 'Dalam')>Dalam</option>
+                    <option value="Luar" @selected($bathroom === 'Luar')>Luar</option>
+                    <option value="unassigned" @selected($bathroom === 'unassigned')>Belum ditentukan</option>
+                </select>
+                <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="room-filter-bathroom-options" aria-labelledby="room-filter-bathroom-label room-filter-bathroom-value">
+                    <span id="room-filter-bathroom-value" data-select-value></span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="select-options" id="room-filter-bathroom-options" role="listbox" aria-label="Filter fasilitas kamar mandi" popover="manual" hidden>
+                    <button class="select-option" type="button" role="option" data-value="" aria-selected="{{ !$bathroom ? 'true' : 'false' }}"><span class="option-copy"><span>Semua fasilitas</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="Dalam" aria-selected="{{ $bathroom === 'Dalam' ? 'true' : 'false' }}"><span class="option-copy"><span>Dalam</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="Luar" aria-selected="{{ $bathroom === 'Luar' ? 'true' : 'false' }}"><span class="option-copy"><span>Luar</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    <button class="select-option" type="button" role="option" data-value="unassigned" aria-selected="{{ $bathroom === 'unassigned' ? 'true' : 'false' }}"><span class="option-copy"><span>Belum ditentukan</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                </div>
+            </div>
+        </label>
+        <div class="room-filter-actions">
+            @if($availability || $type || $bathroom)<a class="room-filter-reset" href="{{ route('rooms.index', $roomId ? ['room' => $roomId] : []) }}">Reset filter</a>@endif
+            <button class="button secondary" type="submit">Terapkan filter</button>
+        </div>
+    </form>
+
     <section class="room-carousel" data-room-carousel role="region" aria-roledescription="carousel" aria-label="Daftar kamar">
         <div class="room-carousel-stage">
             <div class="room-cards-viewport" data-room-cards-viewport id="room-cards-viewport" tabindex="0" aria-label="Kartu kamar. Gunakan tombol panah kiri dan kanan untuk berpindah kolom.">
@@ -28,6 +97,7 @@
                         <p class="room-description">{{ $room->description ?: 'Belum ada catatan.' }}</p>
 
                         <div class="room-card-actions">
+                            <a class="button secondary small" href="{{ route('rooms.show', $room) }}">Detail kamar</a>
                             <button class="button outline small" type="button" onclick="document.getElementById('edit-room-{{ $room->id }}').showModal()">
                                 Edit kamar
                             </button>
@@ -61,8 +131,42 @@
                                 <label>Harga sewa per bulan
                                     <div class="input-prefix"><span>Rp</span><input name="price" type="number" inputmode="numeric" min="0" value="{{ $room->price }}" required></div>
                                 </label>
-                                <label>Tipe kamar<select name="ac_type"><option value="">Pilih tipe</option><option value="AC" @selected($room->ac_type==='AC')>AC</option><option value="Non-AC" @selected($room->ac_type==='Non-AC')>Non-AC</option></select></label>
-                                <label>Kamar mandi<select name="bathroom"><option value="">Pilih fasilitas</option><option value="Dalam" @selected($room->bathroom==='Dalam')>Dalam</option><option value="Luar" @selected($room->bathroom==='Luar')>Luar</option></select></label>
+                                <label id="edit-room-ac-label-{{ $room->id }}">Tipe kamar
+                                    <div class="select-menu" data-select-menu data-optional>
+                                        <select class="select-native" name="ac_type" tabindex="-1" aria-hidden="true">
+                                            <option value="" @selected(!$room->ac_type)>Pilih tipe</option>
+                                            <option value="AC" @selected($room->ac_type === 'AC')>AC</option>
+                                            <option value="Non-AC" @selected($room->ac_type === 'Non-AC')>Non-AC</option>
+                                        </select>
+                                        <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="edit-room-ac-options-{{ $room->id }}" aria-labelledby="edit-room-ac-label-{{ $room->id }} edit-room-ac-value-{{ $room->id }}">
+                                            <span id="edit-room-ac-value-{{ $room->id }}" data-select-value></span>
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                                        </button>
+                                        <div class="select-options" id="edit-room-ac-options-{{ $room->id }}" role="listbox" aria-label="Pilih tipe kamar" popover="manual" hidden>
+                                            <button class="select-option" type="button" role="option" data-value="" aria-selected="{{ !$room->ac_type ? 'true' : 'false' }}"><span class="option-copy"><span>Pilih tipe</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                                            <button class="select-option" type="button" role="option" data-value="AC" aria-selected="{{ $room->ac_type === 'AC' ? 'true' : 'false' }}"><span class="option-copy"><span>AC</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                                            <button class="select-option" type="button" role="option" data-value="Non-AC" aria-selected="{{ $room->ac_type === 'Non-AC' ? 'true' : 'false' }}"><span class="option-copy"><span>Non-AC</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                                        </div>
+                                    </div>
+                                </label>
+                                <label id="edit-room-bathroom-label-{{ $room->id }}">Kamar mandi
+                                    <div class="select-menu" data-select-menu data-optional>
+                                        <select class="select-native" name="bathroom" tabindex="-1" aria-hidden="true">
+                                            <option value="" @selected(!$room->bathroom)>Pilih fasilitas</option>
+                                            <option value="Dalam" @selected($room->bathroom === 'Dalam')>Dalam</option>
+                                            <option value="Luar" @selected($room->bathroom === 'Luar')>Luar</option>
+                                        </select>
+                                        <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="edit-room-bathroom-options-{{ $room->id }}" aria-labelledby="edit-room-bathroom-label-{{ $room->id }} edit-room-bathroom-value-{{ $room->id }}">
+                                            <span id="edit-room-bathroom-value-{{ $room->id }}" data-select-value></span>
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                                        </button>
+                                        <div class="select-options" id="edit-room-bathroom-options-{{ $room->id }}" role="listbox" aria-label="Pilih fasilitas kamar mandi" popover="manual" hidden>
+                                            <button class="select-option" type="button" role="option" data-value="" aria-selected="{{ !$room->bathroom ? 'true' : 'false' }}"><span class="option-copy"><span>Pilih fasilitas</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                                            <button class="select-option" type="button" role="option" data-value="Dalam" aria-selected="{{ $room->bathroom === 'Dalam' ? 'true' : 'false' }}"><span class="option-copy"><span>Dalam</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                                            <button class="select-option" type="button" role="option" data-value="Luar" aria-selected="{{ $room->bathroom === 'Luar' ? 'true' : 'false' }}"><span class="option-copy"><span>Luar</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                                        </div>
+                                    </div>
+                                </label>
                                 <label>Luas kamar (m²)<input name="size_m2" type="number" min="0" step="0.1" value="{{ $room->size_m2 }}"></label>
                                 <label>Lantai<input name="floor" type="number" min="0" step="1" value="{{ $room->floor }}"></label>
                                 <label>Catatan kamar
@@ -80,8 +184,7 @@
                 @empty
                     <div class="empty-state panel full-width">
                         <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v13M3 13h18v7M3 10h18a2 2 0 0 1 2 2v1H3z"/></svg></span>
-                        <b>Belum ada kamar</b>
-                        <p>Tambahkan kamar agar bisa mencatat penghuni dan sewanya.</p>
+                        @if($availability || $type || $bathroom || $roomId)<b>Tidak ada kamar yang cocok</b><p>Coba ubah filter ketersediaan, tipe kamar, atau kamar mandi.</p><a class="button outline" href="{{ route('rooms.index', $roomId ? ['room' => $roomId] : []) }}">Reset filter</a>@else<b>Belum ada kamar</b><p>Tambahkan kamar agar bisa mencatat penghuni dan sewanya.</p>@endif
                     </div>
                 @endforelse
                 </div>
@@ -106,8 +209,42 @@
             @csrf
             <label>Nama atau nomor kamar<input name="name" placeholder="Contoh: Kamar 01" value="{{ old('name') }}" required maxlength="30"></label>
             <label>Harga sewa per bulan<div class="input-prefix"><span>Rp</span><input name="price" type="number" inputmode="numeric" min="0" placeholder="850000" value="{{ old('price') }}" required></div></label>
-            <label>Tipe kamar<select name="ac_type"><option value="">Pilih tipe</option><option value="AC" @selected(old('ac_type')==='AC')>AC</option><option value="Non-AC" @selected(old('ac_type')==='Non-AC')>Non-AC</option></select></label>
-            <label>Kamar mandi<select name="bathroom"><option value="">Pilih fasilitas</option><option value="Dalam" @selected(old('bathroom')==='Dalam')>Dalam</option><option value="Luar" @selected(old('bathroom')==='Luar')>Luar</option></select></label>
+            <label id="new-room-ac-label">Tipe kamar
+                <div class="select-menu" data-select-menu data-optional>
+                    <select class="select-native" name="ac_type" tabindex="-1" aria-hidden="true">
+                        <option value="" @selected(!old('ac_type'))>Pilih tipe</option>
+                        <option value="AC" @selected(old('ac_type') === 'AC')>AC</option>
+                        <option value="Non-AC" @selected(old('ac_type') === 'Non-AC')>Non-AC</option>
+                    </select>
+                    <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="new-room-ac-options" aria-labelledby="new-room-ac-label new-room-ac-value">
+                        <span id="new-room-ac-value" data-select-value></span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="select-options" id="new-room-ac-options" role="listbox" aria-label="Pilih tipe kamar" popover="manual" hidden>
+                        <button class="select-option" type="button" role="option" data-value="" aria-selected="{{ !old('ac_type') ? 'true' : 'false' }}"><span class="option-copy"><span>Pilih tipe</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                        <button class="select-option" type="button" role="option" data-value="AC" aria-selected="{{ old('ac_type') === 'AC' ? 'true' : 'false' }}"><span class="option-copy"><span>AC</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                        <button class="select-option" type="button" role="option" data-value="Non-AC" aria-selected="{{ old('ac_type') === 'Non-AC' ? 'true' : 'false' }}"><span class="option-copy"><span>Non-AC</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    </div>
+                </div>
+            </label>
+            <label id="new-room-bathroom-label">Kamar mandi
+                <div class="select-menu" data-select-menu data-optional>
+                    <select class="select-native" name="bathroom" tabindex="-1" aria-hidden="true">
+                        <option value="" @selected(!old('bathroom'))>Pilih fasilitas</option>
+                        <option value="Dalam" @selected(old('bathroom') === 'Dalam')>Dalam</option>
+                        <option value="Luar" @selected(old('bathroom') === 'Luar')>Luar</option>
+                    </select>
+                    <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="new-room-bathroom-options" aria-labelledby="new-room-bathroom-label new-room-bathroom-value">
+                        <span id="new-room-bathroom-value" data-select-value></span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="select-options" id="new-room-bathroom-options" role="listbox" aria-label="Pilih fasilitas kamar mandi" popover="manual" hidden>
+                        <button class="select-option" type="button" role="option" data-value="" aria-selected="{{ !old('bathroom') ? 'true' : 'false' }}"><span class="option-copy"><span>Pilih fasilitas</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                        <button class="select-option" type="button" role="option" data-value="Dalam" aria-selected="{{ old('bathroom') === 'Dalam' ? 'true' : 'false' }}"><span class="option-copy"><span>Dalam</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                        <button class="select-option" type="button" role="option" data-value="Luar" aria-selected="{{ old('bathroom') === 'Luar' ? 'true' : 'false' }}"><span class="option-copy"><span>Luar</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    </div>
+                </div>
+            </label>
             <label>Luas kamar (m²)<input name="size_m2" type="number" min="0" step="0.1" value="{{ old('size_m2') }}"></label>
             <label>Lantai<input name="floor" type="number" min="0" step="1" value="{{ old('floor') }}"></label>
             <label class="span-two">Catatan kamar <small>(opsional)</small><textarea name="description" rows="3" placeholder="Contoh: Kamar mandi dalam, lantai 2">{{ old('description') }}</textarea></label>

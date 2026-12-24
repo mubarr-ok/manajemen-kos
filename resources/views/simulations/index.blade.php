@@ -16,7 +16,10 @@
         $selectedResponse = old('response', $parameters['response'] ?? 'basis');
         $selectedRoomId = old('room_id', $parameters['room_id'] ?? '');
         $selectedPackage = old('package', $parameters['package'] ?? 'kosmetik');
-        $segmentLabels = ['semua' => 'Semua kamar', 'AC' => 'AC', 'Non-AC' => 'Non-AC'];
+        $segmentLabels = ['semua' => 'Semua kamar'];
+        foreach (['AC', 'Non-AC'] as $roomType) {
+            if ($activeRooms->contains(fn ($room) => ($room['tipe'] ?? '') === $roomType)) $segmentLabels[$roomType] = 'Kamar '.$roomType;
+        }
         $responseLabels = ['rendah' => 'Dampak kecil', 'basis' => 'Dampak sedang', 'tinggi' => 'Dampak besar'];
         $packageLabels = [
             'kosmetik' => 'Kosmetik',
@@ -32,12 +35,16 @@
             ->values();
     @endphp
 
+    <div class="simulation-page">
     <div class="page-heading">
         <div>
-            <h1>Simulasi dampak</h1>
-            <p>Bandingkan hasil dari data kos dan asumsi yang Anda pilih. Hasilnya bukan rekomendasi.</p>
+            <h1>Simulasi kenaikan tarif sewa</h1>
+            <p>Lihat dampak perubahan tarif pada pendapatan, biaya, dan keterisian kamar.</p>
         </div>
-        <a class="button outline" href="{{ route('simulations.status') }}">Status data simulasi</a>
+        <div class="page-heading-actions">
+            <a class="button outline" href="{{ route('simulations.status') }}">Data dan asumsi simulasi</a>
+            <a class="button primary" href="{{ route('dashboard') }}">Kembali ke dashboard</a>
+        </div>
     </div>
 
     @if(count(config('simulasi.visible_scenarios', ['increase'])) > 1)
@@ -47,8 +54,6 @@
             @endforeach
         </nav>
     @endif
-    <p class="simulation-scope-note">Perhitungan memakai data KosKita dan asumsi yang Anda pilih. Hasil simulasi bukan rekomendasi atau jaminan pendapatan.</p>
-
     @if(session('status'))
         <div class="flash success" role="status" aria-live="polite">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
@@ -65,16 +70,21 @@
         </div>
     @endif
 
+    @include('simulations.dashboard')
+
+    <details class="simulation-support-details">
+        <summary>Data, pengaturan lanjutan, dan rincian hitung</summary>
+
     <section class="panel simulation-panel simulation-readiness" aria-labelledby="readiness-title">
         <div class="panel-heading">
             <div class="readiness-heading-copy">
                 <div class="readiness-title-row">
-                    <h2 id="readiness-title">Kesiapan data simulasi</h2>
+                    <h2 id="readiness-title">Data dan asumsi simulasi</h2>
                     <span class="status {{ $confidenceBadge }}"><i></i>Keandalan perkiraan: {{ $readiness['confidence'] }}</span>
                 </div>
-                <p>Hasil awal dihitung dari data operasional aplikasi. Jika data belum tersedia, simulasi memakai perkiraan bawaan.</p>
+                <p>Perkiraan memakai data kamar, baseline, kontrak, dan biaya. Respons penghuni masih berupa asumsi.</p>
             </div>
-            <a class="button outline small" href="{{ route('simulations.status') }}">Lengkapi data</a>
+            <a class="button outline small" href="{{ route('simulations.status') }}">Atur data dan biaya</a>
         </div>
         @if($readiness['gaps'])
             <ul class="readiness-gap-list">
@@ -202,7 +212,7 @@
     <section class="panel simulation-panel" aria-labelledby="scenario-form-title">
         <div class="panel-heading">
             <div>
-                <h2 id="scenario-form-title">{{ ['stress' => 'Uji kondisi sulit', 'increase' => 'Uji kenaikan tarif sewa', 'renovation' => 'Uji biaya renovasi'][$scenario] }}</h2>
+                <h2 id="scenario-form-title">Atur kenaikan tarif</h2>
                 <p>Simulasi hanya membaca riwayat dan tidak mengubah data kamar, penghuni, atau pembayaran.</p>
             </div>
             <span class="assumption-label">Asumsi dapat diubah</span>
@@ -212,6 +222,7 @@
             @csrf
             <input type="hidden" name="scenario" value="{{ $scenario }}">
             <input type="hidden" name="period" value="{{ $period }}">
+            <input type="hidden" name="increase_type" value="{{ $parameters['increase_type'] ?? 'percent' }}">
             <input type="hidden" name="seed" value="{{ old('seed', $parameters['seed'] ?? config('simulasi.default_seed')) }}">
 
             @if($scenario === 'stress')
@@ -232,9 +243,49 @@
                 </label>
             @elseif($scenario === 'increase')
                 <label>
-                    Kenaikan tarif (%)
-                    <small>Batas simulasi 0–20%</small>
-                    <input type="number" inputmode="decimal" name="increase" min="0" max="20" step="0.1" value="{{ old('increase', $parameters['increase'] ?? 5) }}">
+                    Kenaikan tarif {{ ($parameters['increase_type'] ?? 'percent') === 'nominal' ? '(Rp per kamar)' : '(%)' }}
+                    <small>Batas simulasi 20% dari tarif rata-rata</small>
+                    <input type="number" inputmode="decimal" name="increase" min="0" max="{{ ($parameters['increase_type'] ?? 'percent') === 'nominal' ? round(($baseline['average_rent'] ?? 0) * .2) : 20 }}" step="{{ ($parameters['increase_type'] ?? 'percent') === 'nominal' ? '1000' : '0.1' }}" value="{{ old('increase', $parameters['increase'] ?? 10) }}">
+                </label>
+                <label>
+                    Bulan mulai berlaku
+                    <small>Tidak bisa memilih bulan yang sudah lewat</small>
+                    <input type="month" name="effective_month" min="{{ now('Asia/Jakarta')->format('Y-m') }}" value="{{ old('effective_month', $parameters['effective_month'] ?? now('Asia/Jakarta')->format('Y-m')) }}" required>
+                </label>
+                <label id="sim-mode-label">
+                    Cara menerapkan tarif baru
+                    <small>Penghuni lama dapat menunggu sampai kontrak berakhir</small>
+                    <select name="application_mode" required>
+                        <option value="renewal" @selected(old('application_mode', $parameters['application_mode'] ?? 'renewal') === 'renewal')>Saat kontrak diperpanjang</option>
+                        <option value="direct" @selected(old('application_mode', $parameters['application_mode'] ?? 'renewal') === 'direct')>Langsung untuk semua penghuni</option>
+                    </select>
+                </label>
+                <label>
+                    Lama kamar kosong (bulan)
+                    <small>Perkiraan waktu sebelum kamar yang ditinggalkan terisi lagi</small>
+                    <input type="number" name="vacancy_months" min="0" max="24" step="0.5" value="{{ old('vacancy_months', $parameters['vacancy_months'] ?? 1) }}" required>
+                </label>
+                <label>
+                    Lama proyeksi
+                    <small>Jumlah bulan yang ditampilkan</small>
+                    <select name="horizon" required>
+                        @foreach([6, 12, 24] as $horizon)<option value="{{ $horizon }}" @selected((int) old('horizon', $parameters['horizon'] ?? 12) === $horizon)>{{ $horizon }} bulan</option>@endforeach
+                    </select>
+                </label>
+                <label>
+                    Pembulatan tarif
+                    <small>Tarif baru dibulatkan ke pilihan terdekat</small>
+                    <select name="rounding" required>
+                        @foreach([0 => 'Tanpa pembulatan', 5000 => 'Rp 5.000 terdekat', 10000 => 'Rp 10.000 terdekat'] as $hStep => $hText)<option value="{{ $hStep }}" @selected((int) old('rounding', $parameters['rounding'] ?? 0) === $hStep)>{{ $hText }}</option>@endforeach
+                    </select>
+                </label>
+                <label>
+                    Hitung penurunan penghuni baru
+                    <small>Asumsi penurunan dibatasi selama kamar kosong</small>
+                    <select name="include_new_tenant_impact" required>
+                        <option value="1" @selected(old('include_new_tenant_impact', $parameters['include_new_tenant_impact'] ?? '1') === '1')>Ya</option>
+                        <option value="0" @selected(old('include_new_tenant_impact', $parameters['include_new_tenant_impact'] ?? '1') === '0')>Tidak</option>
+                    </select>
                 </label>
                 <label id="sim-segment-label">
                     Jenis kamar
@@ -403,7 +454,7 @@
 
             <div class="span-two form-actions">
                 <a class="button outline" href="{{ route('simulations.index', ['scenario' => $scenario, 'period' => $period]) }}">Kembalikan ke nilai awal</a>
-                <button class="button primary" type="submit" data-loading-label="Menghitung...">Hitung skenario</button>
+                <button class="button primary" type="submit" data-loading-label="Menghitung...">Hitung dampak</button>
             </div>
         </form>
     </section>
@@ -465,109 +516,86 @@
                 </div>
 
             @elseif($scenario === 'increase')
-                <div class="simulation-result cols-2">
-                    <div>
-                        <span>Perkiraan laba pada bulan ke-12</span>
-                        <strong class="{{ ($result['projection'][11]['profit'] ?? 0) < 0 ? 'result-negative' : 'result-positive' }}">Rp {{ number_format($result['projection'][11]['profit'] ?? 0, 0, ',', '.') }}</strong>
-                        <small>Tarif rencana rata-rata Rp {{ number_format($result['proposed_average_rent'], 0, ',', '.') }}/bulan</small>
-                    </div>
-                    <div>
-                        <span>Kenaikan maks. tetap menguntungkan</span>
-                        <strong>{{ $result['maximum_profitable_increase'] === null ? '—' : number_format($result['maximum_profitable_increase'] * 100, 1, ',', '.') . '%' }}</strong>
-                        <small>Batas kenaikan sebelum laba lebih rendah dari kondisi saat ini</small>
-                    </div>
-                </div>
-
-                <div class="simulation-submetrics cols-3" aria-label="Kisaran hasil dari simulasi berulang">
-                    <div>
-                        <span>Hasil rendah · P10</span>
-                        <strong>Rp {{ number_format($result['range']['p10'], 0, ',', '.') }}</strong>
-                        <small>10% hasil simulasi berada di angka ini atau lebih rendah</small>
-                    </div>
-                    <div>
-                        <span>Hasil tengah · P50</span>
-                        <strong>Rp {{ number_format($result['range']['p50'], 0, ',', '.') }}</strong>
-                        <small>Titik tengah dari seluruh hasil simulasi</small>
-                    </div>
-                    <div>
-                        <span>Hasil tinggi · P90</span>
-                        <strong>Rp {{ number_format($result['range']['p90'], 0, ',', '.') }}</strong>
-                        <small>90% hasil simulasi berada di angka ini atau lebih rendah</small>
-                    </div>
-                </div>
-
-                <div class="simulation-callout">
-                    <strong>Perbandingan tarif kos sekitar</strong>
-                    <p>
-                        {{ $result['competitor']['warning'] ?? 'Harga pembanding tersedia.' }}
-                        Tarif rencana: <b>Rp {{ number_format($result['proposed_average_rent'], 0, ',', '.') }}</b> ·
-                        Tarif tengah kos pembanding: <b>{{ $result['competitor']['median'] === null ? '—' : 'Rp ' . number_format($result['competitor']['median'], 0, ',', '.') }}</b> ·
-                        Kisaran tarif tengah (25%–75%): <b>{{ $result['competitor']['q1'] === null ? '—' : 'Rp ' . number_format($result['competitor']['q1'], 0, ',', '.') }}–{{ $result['competitor']['q3'] === null ? '—' : 'Rp ' . number_format($result['competitor']['q3'], 0, ',', '.') }}</b> ·
-                        Hasil dihitung dari {{ $result['assumptions']['jumlah_iterasi'] }} kali simulasi dengan pola acak yang tetap.
-                    </p>
-                </div>
-
                 @php
-                    $chartMax = max(1, ...array_column($result['projection'], 'revenue'), ...array_column($result['baseline_projection'], 'revenue'));
-                    $pointCount = max(1, count($result['projection']) - 1);
+                    $firstProjection = $result['projection'][0] ?? [];
+                    $lastProjection = $result['projection'][array_key_last($result['projection'])] ?? [];
+                    $profitDelta = (int) ($lastProjection['cumulative_delta'] ?? 0);
+                    $revenueMax = max(1, ...array_column($result['projection'], 'revenue'), ...array_column($result['projection'], 'base_revenue'));
+                    $profitMax = max(1, ...array_map(fn($point) => abs($point['cumulative_delta']), $result['projection']));
+                    $occupiedMax = max(1, (float) ($firstProjection['base_occupied'] ?? 1));
+                    $competitorPrices = collect($records['Kompetitor_3km'] ?? [])->map(fn($row) => (int) ($row['data']['harga_bulanan'] ?? 0))->filter(fn($price) => $price > 0)->sort()->values();
                 @endphp
-                <figure class="simulation-chart">
-                    <div class="chart-header-meta">
-                        <strong>Proyeksi pendapatan bulanan (12 bulan)</strong>
-                        <span>Puncak skala: Rp {{ number_format($chartMax, 0, ',', '.') }}</span>
-                    </div>
-                    <svg viewBox="0 0 640 170" role="img" aria-label="Grafik pendapatan bulanan sebelum dan setelah kenaikan tarif">
-                        <line x1="24" y1="20" x2="624" y2="20" class="chart-grid-line" />
-                        <line x1="24" y1="75" x2="624" y2="75" class="chart-grid-line" />
-                        <line x1="24" y1="130" x2="624" y2="130" />
-                        <polyline class="baseline-line" points="{{ collect($result['baseline_projection'])->values()->map(fn($v, $i) => round(24 + $i * 600 / $pointCount) . ',' . round(130 - $v['revenue'] / $chartMax * 110))->implode(' ') }}" />
-                        <polyline class="scenario-line" points="{{ collect($result['projection'])->values()->map(fn($v, $i) => round(24 + $i * 600 / $pointCount) . ',' . round(130 - $v['revenue'] / $chartMax * 110))->implode(' ') }}" />
-                        @foreach($result['projection'] as $i => $line)
-                            @php
-                                $cx = round(24 + $i * 600 / $pointCount);
-                                $cy = round(130 - $line['revenue'] / $chartMax * 110);
-                            @endphp
-                            <text x="{{ $cx }}" y="152" text-anchor="middle" class="chart-axis-label">B{{ $i + 1 }}</text>
-                            @if($loop->last)
-                                <circle cx="{{ $cx }}" cy="{{ $cy }}" r="4.5" class="scenario-dot" />
-                            @endif
-                        @endforeach
-                    </svg>
-                    <figcaption>
-                        <span><i class="baseline-key"></i>Tarif tetap</span>
-                        <span><i class="scenario-key"></i>Dengan kenaikan</span>
-                    </figcaption>
-                </figure>
 
-                <div class="table-scroll">
-                    <table class="sim-projection-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Bulan</th>
-                                <th scope="col">Okupansi</th>
-                                <th scope="col">Pendapatan saat ini</th>
-                                <th scope="col">Pendapatan skenario</th>
-                                <th scope="col">Laba saat ini</th>
-                                <th scope="col">Laba skenario</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($result['projection'] as $i => $line)
-                                @php
-                                    $before = $result['baseline_projection'][$i];
-                                @endphp
-                                <tr>
-                                    <td data-label="Bulan"><b>{{ $line['month'] }}</b></td>
-                                    <td data-label="Okupansi">{{ number_format($line['occupancy'] * 100, 1, ',', '.') }}%</td>
-                                    <td data-label="Pendapatan saat ini"><span class="amount">Rp {{ number_format($before['revenue'], 0, ',', '.') }}</span></td>
-                                    <td data-label="Pendapatan skenario"><b class="amount">Rp {{ number_format($line['revenue'], 0, ',', '.') }}</b></td>
-                                    <td data-label="Laba saat ini"><span class="amount">Rp {{ number_format($before['profit'], 0, ',', '.') }}</span></td>
-                                    <td data-label="Laba skenario"><b class="amount {{ $line['profit'] >= $before['profit'] ? 'result-positive' : 'result-negative' }}">Rp {{ number_format($line['profit'], 0, ',', '.') }}</b></td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                <div class="simulation-result cols-4">
+                    <div><span>Pendapatan saat ini · akhir proyeksi</span><strong>Rp {{ number_format((int) ($lastProjection['base_revenue'] ?? 0), 0, ',', '.') }}</strong><small>Tanpa perubahan tarif</small></div>
+                    <div><span>Pendapatan dengan kenaikan</span><strong>Rp {{ number_format((int) ($lastProjection['revenue'] ?? 0), 0, ',', '.') }}</strong><small>Tarif rata-rata baru Rp {{ number_format((int) ($lastProjection['proposed_rate'] ?? 0), 0, ',', '.') }}</small></div>
+                    @if($result['profit_available'] ?? false)
+                        <div class="simulation-highlight"><span>Selisih laba kumulatif</span><strong>{{ $profitDelta >= 0 ? '+' : '−' }}Rp {{ number_format(abs($profitDelta), 0, ',', '.') }}</strong><small>Nilai harapan sepanjang {{ count($result['projection']) }} bulan</small></div>
+                        <div><span>Batas aman kamar kosong tambahan</span><strong>{{ $result['safe_extra_vacancy'] === null ? '—' : number_format($result['safe_extra_vacancy'], 2, ',', '.') }}</strong><small>Bulan impas: {{ $result['payback_month'] ? 'bulan ke-'.$result['payback_month'] : 'belum tercapai' }}</small></div>
+                    @else
+                        <div><span>Selisih laba kumulatif</span><strong>Belum tersedia</strong><small>Isi rincian biaya agar laba bisa dihitung.</small><a class="text-link" href="{{ route('simulations.status') }}">Isi rincian biaya</a></div>
+                        <div><span>Batas aman kamar kosong tambahan</span><strong>Belum tersedia</strong><small>Perhitungan memerlukan biaya per kamar.</small></div>
+                    @endif
                 </div>
+
+                <section class="simulation-output-section" aria-labelledby="revenue-projection-title">
+                    <h3 id="revenue-projection-title">Proyeksi pendapatan bulanan</h3>
+                    <figure class="simulation-chart">
+                        <div class="chart-header-meta"><strong>Pendapatan per bulan selama {{ count($result['projection']) }} bulan</strong><span>Sumbu vertikal dalam rupiah</span></div>
+                        <svg viewBox="0 0 640 190" role="img" aria-label="Proyeksi pendapatan dasar dan dengan kenaikan tarif. Nilai dalam rupiah.">
+                            <text x="4" y="26" class="chart-axis-label">Rp {{ number_format($revenueMax, 0, ',', '.') }}</text>
+                            <text x="4" y="133" class="chart-axis-label">Rp 0</text>
+                            <line x1="104" y1="20" x2="624" y2="20" class="chart-grid-line"/><line x1="104" y1="130" x2="624" y2="130" class="chart-grid-line"/>
+                            <polyline class="baseline-line" points="{{ collect($result['projection'])->values()->map(fn($v, $i) => round(104 + $i * 520 / max(1, count($result['projection']) - 1)) . ',' . round(130 - $v['base_revenue'] / $revenueMax * 100))->implode(' ') }}"/>
+                            <polyline class="scenario-line" points="{{ collect($result['projection'])->values()->map(fn($v, $i) => round(104 + $i * 520 / max(1, count($result['projection']) - 1)) . ',' . round(130 - $v['revenue'] / $revenueMax * 100))->implode(' ') }}"/>
+                            @foreach($result['projection'] as $i => $line)<text x="{{ round(104 + $i * 520 / max(1, count($result['projection']) - 1)) }}" y="158" text-anchor="middle" class="chart-axis-label">{{ \Carbon\Carbon::createFromFormat('Y-m', $line['month'])->translatedFormat('M y') }}</text>@endforeach
+                        </svg>
+                        <figcaption><span><i class="baseline-key"></i>Tanpa kenaikan</span><span><i class="scenario-key"></i>Dengan kenaikan</span></figcaption>
+                    </figure>
+                    <details class="simulation-assumptions"><summary>Buka tabel data grafik pendapatan</summary><div class="table-scroll"><table class="sim-projection-table"><thead><tr><th>Bulan</th><th>Pendapatan tanpa kenaikan</th><th>Pendapatan dengan kenaikan</th><th>Selisih</th></tr></thead><tbody>@foreach($result['projection'] as $line)<tr><td data-label="Bulan">{{ $line['month'] }}</td><td data-label="Tanpa kenaikan">Rp {{ number_format($line['base_revenue'], 0, ',', '.') }}</td><td data-label="Dengan kenaikan">Rp {{ number_format($line['revenue'], 0, ',', '.') }}</td><td data-label="Selisih">{{ $line['revenue'] >= $line['base_revenue'] ? '+' : '−' }}Rp {{ number_format(abs($line['revenue'] - $line['base_revenue']), 0, ',', '.') }}</td></tr>@endforeach</tbody></table></div></details>
+                </section>
+
+                @if($result['profit_available'] ?? false)
+                <section class="simulation-output-section" aria-labelledby="cumulative-profit-title">
+                    <h3 id="cumulative-profit-title">Selisih laba kumulatif</h3>
+                    <figure class="simulation-chart">
+                        <div class="chart-header-meta"><strong>Dampak laba dibanding tarif tetap</strong><span>Garis nol menunjukkan titik impas</span></div>
+                        <svg viewBox="0 0 640 190" role="img" aria-label="Perubahan laba kumulatif dengan garis nol sebagai titik impas.">
+                            <text x="4" y="26" class="chart-axis-label">+Rp {{ number_format($profitMax, 0, ',', '.') }}</text><text x="4" y="133" class="chart-axis-label">−Rp {{ number_format($profitMax, 0, ',', '.') }}</text>
+                            <line x1="104" y1="80" x2="624" y2="80" class="chart-grid-line"/>
+                            <polyline class="scenario-line" points="{{ collect($result['projection'])->values()->map(fn($v, $i) => round(104 + $i * 520 / max(1, count($result['projection']) - 1)) . ',' . round(80 - max(-1, min(1, $v['cumulative_delta'] / $profitMax)) * 54))->implode(' ') }}"/>
+                            @foreach($result['projection'] as $i => $line)<text x="{{ round(104 + $i * 520 / max(1, count($result['projection']) - 1)) }}" y="158" text-anchor="middle" class="chart-axis-label">{{ \Carbon\Carbon::createFromFormat('Y-m', $line['month'])->translatedFormat('M y') }}</text>@endforeach
+                        </svg>
+                        <figcaption><span><i class="scenario-key"></i>Selisih laba kumulatif</span><span>Titik impas: {{ $result['payback_month'] ? 'bulan ke-'.$result['payback_month'] : 'belum tercapai pada periode ini' }}</span></figcaption>
+                    </figure>
+                    <details class="simulation-assumptions"><summary>Buka tabel selisih laba kumulatif</summary><div class="table-scroll"><table class="sim-projection-table"><thead><tr><th>Bulan</th><th>Selisih laba bulan ini</th><th>Selisih laba kumulatif</th></tr></thead><tbody>@foreach($result['projection'] as $line)<tr><td data-label="Bulan">{{ $line['month'] }}</td><td data-label="Selisih bulan ini">{{ $line['delta_profit'] >= 0 ? '+' : '−' }}Rp {{ number_format(abs($line['delta_profit']), 0, ',', '.') }}</td><td data-label="Selisih kumulatif">{{ $line['cumulative_delta'] >= 0 ? '+' : '−' }}Rp {{ number_format(abs($line['cumulative_delta']), 0, ',', '.') }}</td></tr>@endforeach</tbody></table></div></details>
+                </section>
+
+                <section class="simulation-output-section" aria-labelledby="occupancy-projection-title">
+                    <h3 id="occupancy-projection-title">Perkiraan kamar terisi</h3>
+                    <div class="occupancy-projection" role="img" aria-label="Perbandingan kamar terisi tanpa kenaikan dan pada skenario kenaikan.">@foreach($result['projection'] as $line)<div class="occupancy-month"><span>{{ \Carbon\Carbon::createFromFormat('Y-m', $line['month'])->translatedFormat('M y') }}</span><div class="occupancy-bars"><i class="occupancy-base" style="height:{{ max(2, $line['base_occupied'] / $occupiedMax * 100) }}%" aria-label="{{ $line['base_occupied'] }} kamar tanpa kenaikan"></i><i class="occupancy-scenario" style="height:{{ max(2, $line['occupied'] / $occupiedMax * 100) }}%" aria-label="{{ $line['occupied'] }} kamar dengan kenaikan"></i></div></div>@endforeach</div>
+                    <p class="chart-legend"><span><i class="baseline-key"></i>Kamar terisi tanpa kenaikan</span><span><i class="scenario-key"></i>Kamar terisi dengan kenaikan</span></p>
+                    <details class="simulation-assumptions"><summary>Buka tabel data kamar terisi</summary><div class="table-scroll"><table class="sim-projection-table"><thead><tr><th>Bulan</th><th>Tanpa kenaikan</th><th>Dengan kenaikan</th><th>Kamar kosong tambahan</th></tr></thead><tbody>@foreach($result['projection'] as $line)<tr><td data-label="Bulan">{{ $line['month'] }}</td><td data-label="Tanpa kenaikan">{{ number_format($line['base_occupied'], 2, ',', '.') }}</td><td data-label="Dengan kenaikan">{{ number_format($line['occupied'], 2, ',', '.') }}</td><td data-label="Kamar kosong tambahan">{{ number_format($line['extra_vacancy'], 2, ',', '.') }}</td></tr>@endforeach</tbody></table></div></details>
+                </section>
+
+                <section class="simulation-output-section" aria-labelledby="sensitivity-title">
+                    <h3 id="sensitivity-title">Perbandingan asumsi reaksi penghuni</h3>
+                    <p>Nilai laba berikut menunjukkan perbedaan kumulatif jika asumsi respons diubah.</p>
+                    <div class="table-scroll"><table class="sim-sensitivity-table"><thead><tr><th scope="col">Tingkat asumsi</th><th scope="col">Selisih laba kumulatif</th></tr></thead><tbody>@foreach($result['sensitivity'] as $line)<tr><td data-label="Tingkat asumsi">{{ ['rendah' => 'Dampak kecil', 'basis' => 'Dampak sedang', 'tinggi' => 'Dampak besar'][$line['response']] }}</td><td data-label="Selisih laba kumulatif">{{ $line['profit_delta'] >= 0 ? '+' : '−' }}Rp {{ number_format(abs($line['profit_delta']), 0, ',', '.') }}</td></tr>@endforeach</tbody></table></div>
+                    <h4>Peta selisih laba menurut kenaikan tarif</h4>
+                    <div class="table-scroll"><table class="sim-sensitivity-table"><thead><tr><th scope="col">Kenaikan tarif</th><th scope="col">Dampak kecil</th><th scope="col">Dampak sedang</th><th scope="col">Dampak besar</th></tr></thead><tbody>@foreach($result['sensitivity_matrix'] as $row)<tr><th scope="row">{{ number_format($row['percent'], 1, ',', '.') }}%</th>@foreach(['rendah','basis','tinggi'] as $level)<td data-label="{{ ['rendah'=>'Dampak kecil','basis'=>'Dampak sedang','tinggi'=>'Dampak besar'][$level] }}">{{ $row['values'][$level] >= 0 ? '+' : '−' }}Rp {{ number_format(abs($row['values'][$level]), 0, ',', '.') }}</td>@endforeach</tr>@endforeach</tbody></table></div>
+                </section>
+                @endif
+
+                @if($competitorPrices->isNotEmpty())
+                    <div class="simulation-callout"><strong>Perbandingan dengan kos sekitar</strong><p>Median {{ $competitorPrices->count() }} listing: Rp {{ number_format((int) $competitorPrices->median(), 0, ',', '.') }}. Tarif rata-rata skenario: Rp {{ number_format((int) ($lastProjection['proposed_rate'] ?? 0), 0, ',', '.') }}. Harga listing adalah harga penawaran, bukan transaksi sewa.</p></div>
+                @endif
+
+                @if($result['assumptions']['segment_fallback'] ?? false)
+                    <p class="simulation-disclaimer">Data tipe kamar belum lengkap. Perhitungan memakai semua kamar yang terdaftar.</p>
+                @endif
+
+                <section class="simulation-output-section" aria-labelledby="affected-tenants-title"><h3 id="affected-tenants-title">Penghuni dan kamar terdampak</h3><div class="table-scroll"><table class="sim-projection-table"><thead><tr><th>Penghuni</th><th>Kamar</th><th>Tarif sekarang</th><th>Tarif baru</th><th>Kontrak berakhir</th><th>Tarif berlaku</th></tr></thead><tbody>@forelse($result['affected_tenants'] as $tenant)<tr><td data-label="Penghuni">{{ $tenant['tenant_id'] }}</td><td data-label="Kamar">{{ $tenant['room_id'] }}</td><td data-label="Tarif sekarang">Rp {{ number_format($tenant['rent'], 0, ',', '.') }}</td><td data-label="Tarif baru">Rp {{ number_format($tenant['new_rent'], 0, ',', '.') }}</td><td data-label="Kontrak berakhir">{{ $tenant['contract_ends'] }}</td><td data-label="Tarif berlaku">{{ $tenant['effective_month'] }}</td></tr>@empty<tr><td colspan="6">Belum ada penghuni pada data kontrak yang tersedia.</td></tr>@endforelse</tbody></table></div></section>
 
             @else
                 <div class="simulation-result cols-4">
@@ -659,6 +687,7 @@
             </form>
         </section>
     @endif
+    </details>
 
     @if($saved->isNotEmpty())
         <section class="panel simulation-panel" aria-labelledby="saved-scenarios-title">
@@ -730,7 +759,8 @@
                                         @if($scenarioRow->type === 'stress')
                                             Laba Rp {{ number_format((int) ($res['profit'] ?? 0), 0, ',', '.') }} · Margin {{ number_format((float) ($res['margin'] ?? 0) * 100, 1, ',', '.') }}%
                                         @elseif($scenarioRow->type === 'increase')
-                                    Laba bulan ke-12 Rp {{ number_format((int) ($res['projection'][11]['profit'] ?? 0), 0, ',', '.') }} · Hasil tengah Rp {{ number_format((int) ($res['range']['p50'] ?? 0), 0, ',', '.') }}
+                                            @php($lastSavedProjection = $res['projection'][array_key_last($res['projection'] ?? [])] ?? [])
+                                            Selisih laba kumulatif {{ ($lastSavedProjection['cumulative_delta'] ?? 0) >= 0 ? '+' : '−' }}Rp {{ number_format(abs((int) ($lastSavedProjection['cumulative_delta'] ?? 0)), 0, ',', '.') }} · Pendapatan akhir Rp {{ number_format((int) ($lastSavedProjection['revenue'] ?? 0), 0, ',', '.') }}
                                         @else
                                             Biaya Rp {{ number_format((int) ($res['cost'] ?? 0), 0, ',', '.') }} · +Rp {{ number_format((int) ($res['monthly_gain'] ?? 0), 0, ',', '.') }}/bln · Balik modal {{ isset($res['payback_months']) && $res['payback_months'] !== null ? number_format((float) $res['payback_months'], 1, ',', '.') . ' bln' : '—' }}
                                         @endif
@@ -743,6 +773,7 @@
             @endif
         </section>
     @endif
+    </div>
 @endsection
 
 @section('scripts')
@@ -810,6 +841,88 @@
                 compareBoxes.forEach((box) => box.addEventListener('change', syncCompareBoxes));
                 syncCompareBoxes();
             }
+
+            const quickForm = document.querySelector('[data-quick-simulation-form]');
+            if (quickForm) {
+                const typeInput = quickForm.querySelector('[data-increase-type]');
+                const amountInput = quickForm.querySelector('[data-increase-value]');
+                const customInput = quickForm.querySelector('[data-custom-increase]');
+                const unit = quickForm.querySelector('[data-increase-unit]');
+                const pills = quickForm.querySelector('[data-amount-pills]');
+                const averageRent = Number(quickForm.dataset.averageRent || 0);
+                const submit = () => quickForm.requestSubmit();
+                const renderPills = () => {
+                    const nominal = typeInput.value === 'nominal';
+                    const maxNominal = Math.max(1000, Math.round(averageRent * .2));
+                    const presets = nominal
+                        ? [50000, 100000, 150000, 200000].filter((value) => value <= maxNominal)
+                        : [5, 10, 15, 20];
+                    if (nominal && !presets.length) presets.push(maxNominal);
+                    pills.innerHTML = presets.map((value) => `<button type="button" data-amount-preset="${value}" aria-pressed="${Number(amountInput.value) === value}">${nominal ? `+${Math.round(value / 1000).toLocaleString('id-ID')} rb` : `+${value}%`}</button>`).join('');
+                };
+                const setIncreaseType = (nextType, shouldSubmit = true) => {
+                    if (typeInput.value === nextType) return;
+                    const current = Number(amountInput.value || 0);
+                    const nextValue = nextType === 'nominal'
+                        ? Math.round((averageRent * current / 100) / 1000) * 1000
+                        : Number((current / Math.max(1, averageRent) * 100).toFixed(1));
+                    typeInput.value = nextType;
+                    amountInput.value = nextValue;
+                    customInput.value = nextValue;
+                    customInput.max = nextType === 'nominal' ? Math.round(averageRent * .2) : 20;
+                    customInput.step = nextType === 'nominal' ? 1000 : .1;
+                    unit.textContent = nextType === 'nominal' ? 'Rp' : '%';
+                    quickForm.querySelectorAll('[data-kind]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.kind === nextType)));
+                    renderPills();
+                    if (shouldSubmit) submit();
+                };
+                quickForm.addEventListener('click', (event) => {
+                    const kind = event.target.closest('[data-kind]');
+                    if (kind) { setIncreaseType(kind.dataset.kind); return; }
+                    const amount = event.target.closest('[data-amount-preset]');
+                    if (amount) {
+                        amountInput.value = amount.dataset.amountPreset;
+                        customInput.value = amount.dataset.amountPreset;
+                        submit();
+                        return;
+                    }
+                    const horizon = event.target.closest('[data-horizon]');
+                    if (horizon) { quickForm.querySelector('[data-horizon-value]').value = horizon.dataset.horizon; submit(); return; }
+                    const mode = event.target.closest('[data-mode]');
+                    if (mode) { quickForm.querySelector('[data-mode-value]').value = mode.dataset.mode; submit(); return; }
+                    const response = event.target.closest('[data-response]');
+                    if (response) { quickForm.querySelector('[data-response-value]').value = response.dataset.response; submit(); }
+                });
+                customInput.addEventListener('change', () => { amountInput.value = customInput.value; submit(); });
+                renderPills();
+            }
+
+            const saveDialog = document.querySelector('[data-save-plan-dialog]');
+            document.querySelector('[data-open-save-plan]')?.addEventListener('click', () => saveDialog?.showModal());
+            document.querySelectorAll('[data-close-save-plan]').forEach((button) => button.addEventListener('click', () => saveDialog?.close()));
+            saveDialog?.addEventListener('click', (event) => { if (event.target === saveDialog) saveDialog.close(); });
+
+            document.querySelector('[data-copy-announcement]')?.addEventListener('click', async (event) => {
+                const message = event.currentTarget.dataset.copyMessage;
+                const status = document.querySelector('[data-copy-status]');
+                try {
+                    await navigator.clipboard.writeText(message);
+                    status.textContent = 'Draf pesan disalin.';
+                } catch {
+                    const textarea = document.createElement('textarea');
+                    textarea.value = message;
+                    textarea.setAttribute('readonly', '');
+                    textarea.style.position = 'fixed';
+                    textarea.style.opacity = '0';
+                    document.body.append(textarea);
+                    textarea.select();
+                    document.execCommand('copy');
+                    textarea.remove();
+                    status.textContent = 'Draf pesan disalin.';
+                }
+                status.classList.add('is-visible');
+                window.setTimeout(() => status.classList.remove('is-visible'), 2600);
+            });
         })();
 
 </script>

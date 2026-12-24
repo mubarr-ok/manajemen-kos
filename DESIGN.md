@@ -55,11 +55,11 @@ KosKita adalah alat operasional pemilik kos. UI mengutamakan pengecekan pembayar
 
 Ruang lingkup UI yang tersedia:
 
-- **Dashboard:** filter periode dan kamar, empat KPI, tren pemasukan enam bulan, ketepatan pembayaran, tindak lanjut hari ini, daftar kamar, dan pembayaran terbaru.
-- **Data kamar:** kartu kamar berisi nomor, harga, catatan, status, dan aksi edit/hapus; formulir tambah kamar.
+- **Dashboard:** filter periode dan tipe kamar, empat KPI, tren pemasukan enam bulan, ketepatan pembayaran, tindak lanjut, daftar kamar, dan pembayaran terbaru.
+- **Data kamar:** kartu kamar berisi nomor, harga, catatan, status, dan aksi edit/hapus; filter tipe/ketersediaan dan halaman detail kamar.
 - **Penghuni kos:** tabel penghuni, status aktif/pindah, edit dan konfirmasi pindah; formulir tambah penghuni.
 - **Pembayaran:** ringkasan pemasukan, formulir pencatatan, pencarian, filter penghuni/periode, pengurutan riwayat, pagination, dan konfirmasi hapus.
-- **Simulasi:** perbandingan asumsi kenaikan tarif atau renovasi. Hasil hanya untuk pertimbangan dan tidak mengubah data operasional.
+- **Simulasi:** simulasi kenaikan tarif yang aktif. Skenario lain tidak ditampilkan. Hasil tidak mengubah data operasional.
 - **Impor data:** unggah CSV/XLSX, tinjau baris dan alasan validasi, lalu konfirmasi penambahan pembayaran.
 - **Akses pemilik:** halaman masuk dan keluar; tidak ada formulir pendaftaran publik.
 
@@ -137,7 +137,7 @@ Format yang dipakai: rupiah dengan titik ribuan (`Rp 850.000`), tanggal singkat 
 
 - Shell terpusat, lebar maksimum 1600 px, dengan topbar dan rail ikon di sisi kiri.
 - Topbar menampilkan logo KosKita, navigasi pill **Dashboard / Kamar / Penghuni / Pembayaran**, nama pemilik, tanggal, tombol Keluar, dan tombol tema.
-- Rail samping menyediakan empat tujuan operasional, Simulasi, Impor data, dan Keluar. Item aktif menggunakan lime dan indikator bergerak yang mengikuti halaman.
+- Rail samping menyediakan tujuan operasional utama. Simulasi dibuka dari dashboard/aksi terkait, tanpa ikon tersendiri pada rail. Keluar ditempatkan terpisah di sisi bawah layar.
 - Konten dibatasi oleh `.page-wrap` dengan lebar maksimum 1440 px.
 - Dashboard memakai empat kartu metrik dan panel analitik; grid turun menjadi dua kolom pada lebar yang lebih kecil. Panel kamar dan tindak lanjut disusun berdampingan pada ruang yang cukup, lalu bertumpuk saat lebar berkurang.
 
@@ -161,25 +161,25 @@ Format yang dipakai: rupiah dengan titik ribuan (`Rp 850.000`), tanggal singkat 
 
 ### Dashboard
 
-- Filter periode dan kamar memperbarui kartu KPI, analisis, serta pembayaran terbaru. Tindak lanjut tetap mengikuti tanggal hari ini dan tidak terpengaruh filter.
-- Empat kartu menunjukkan pemasukan, okupansi, sewa belum tercatat, dan kamar tersedia. Kartu pemasukan adalah satu-satunya kartu metrik berwarna lime.
+- Filter periode dan tipe kamar (AC, Non-AC, belum ditentukan) memperbarui kartu KPI, analisis, daftar kamar, pembayaran, dan tindak lanjut.
+- Empat kartu menunjukkan pemasukan, kontrak berakhir 30 hari, sewa belum tercatat, dan kamar tersedia. Kartu pemasukan adalah satu-satunya kartu metrik berwarna lime.
 - Kartu lain memakai permukaan putih dan ikon garis dalam lingkaran lembut.
 - Cantumkan perubahan dibanding bulan lalu bila ada data pembanding; saat tidak ada, jangan menyimpulkan perubahan.
 - Analisis menampilkan tren pemasukan enam bulan dan persentase pembayaran tepat waktu. KPI ketepatan waktu disembunyikan jika ada penghuni periode terkait tanpa tanggal jatuh tempo.
 - Tampilkan proporsi nilai pemasukan dari pembayaran berlabel data nyata dan sintetis.
-- Tampilkan kartu kamar ringkas dengan nomor, nama penghuni bila ada, harga, dan status; geser satu kolom per langkah.
+- Tampilkan kartu kamar ringkas dengan nomor, nama penghuni bila ada, harga, dan status; geser satu kolom per langkah. Kartu membuka detail kamar.
 - Bagian pembayaran tertunda menampilkan penghuni yang belum tercatat, tanggal jatuh tempo, dan status terlambat. Tampilkan juga jatuh tempo tujuh hari ke depan serta kontrak yang berakhir dalam 30 hari bila ada.
 - Keadaan tanpa data menjelaskan filter dan langkah berikutnya serta menyediakan Reset Filter dan Impor Data.
 
 ### Simulasi
 
-- Gunakan tiga tab: stress test, kenaikan harga, dan renovasi.
+- Halaman utama hanya menampilkan simulasi kenaikan tarif. Skenario stress dan renovasi tidak ditampilkan.
 - Tampilkan baseline dari data kamar, penghuni, kontrak, dan biaya KosKita dengan pemilih periode 3/6/12/24 bulan. Tandai keyakinan dan arahkan pemilik ke data yang perlu dilengkapi.
-- Formulir menyebut satuan dan asal nilai asumsi. Parameter renovasi menunjukkan titik minimum, modus, dan maksimum yang dapat disunting.
+- Formulir kenaikan tarif menyebut satuan, waktu berlaku, cakupan, dan asumsi respons.
 - Tampilkan laba, okupansi, margin, titik impas, proyeksi bulanan, rentang hasil, sensitivitas, serta asumsi yang membentuk hasil.
 - Grafik proyeksi membedakan baseline dan skenario dengan garis dan legenda yang tetap terbaca di tema gelap.
-- Skenario tersimpan dapat dibuka kembali, dibandingkan (maksimal tiga), dan diekspor sebagai CSV/XLSX.
-- Halaman Status data memperlihatkan kesiapan kamar, riwayat okupansi, keputusan kontrak, profil biaya, dan data kompetitor; sediakan tautan menuju formulir pelengkap.
+- Skenario kenaikan tarif tersimpan dapat dibuka kembali, dibandingkan (maksimal tiga), dan diekspor sebagai CSV/XLSX.
+- Halaman **Data dan asumsi simulasi** memperlihatkan tipe kamar, cakupan baseline, catatan kontrak, asumsi respons penghuni, dan profil biaya. Data kos pembanding menjadi referensi terpisah.
 - Simulasi hanya membaca data operasional. Profil biaya dan skenario tersimpan sebagai versi terpisah; hitung skenario tidak mengubah kamar, penghuni, atau pembayaran.
 
 ### Impor data
@@ -202,6 +202,7 @@ Format yang dipakai: rupiah dengan titik ribuan (`Rp 850.000`), tanggal singkat 
 - Pada tablet gunakan dua kolom; pada mobile satu kolom. Lebar dan jumlah kolom aktual menyesuaikan ruang.
 - Carousel mendukung tombol panah, fokus keyboard, dan gesture sentuh. Saat tidak ada overflow, kontrol geser disembunyikan.
 - Kamar yang masih ditempati tidak dapat dihapus. Kamar kosong bisa dihapus meskipun pernah ditempati; riwayat penghuni dan pembayaran tetap dipertahankan.
+- Setelah konfirmasi hapus atau pindah, snackbar menyediakan aksi **Urungkan** selama lima detik sebelum request dikirim.
 
 ### Tabel dan pagination
 

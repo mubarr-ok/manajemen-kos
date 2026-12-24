@@ -45,7 +45,7 @@ class WarehouseRefresh
                         'tenant_id' => $tenant->id,
                         'kode_anonim' => 'P-'.strtoupper(substr(hash_hmac('sha256', (string) $tenant->id, (string) config('app.key')), 0, 12)),
                         'tanggal_mulai' => $tenant->started_at->toDateString(),
-                        'aktif' => $tenant->moved_out_at === null,
+                        'aktif' => $tenant->source !== 'sintetis' && $tenant->moved_out_at === null,
                     ]);
                 }
 
@@ -74,7 +74,7 @@ class WarehouseRefresh
                 }
 
                 $occupancyRows = 0;
-                $tenants = Tenant::where('source', '!=', 'sintetis')->get(['id', 'room_id', 'started_at', 'moved_out_at']);
+                $tenants = Tenant::operationalSource()->get(['id', 'room_id', 'started_at', 'moved_out_at']);
                 $earliest = $tenants->min('started_at');
                 foreach (Payment::select('period')->distinct()->pluck('period') as $paymentPeriod) {
                     $candidate = CarbonImmutable::createFromFormat('!Y-m-d', $paymentPeriod.'-01');

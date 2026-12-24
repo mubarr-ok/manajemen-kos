@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -26,5 +27,15 @@ class Tenant extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function scopeOperationallyActive(Builder $query): Builder
+    {
+        return $query->operationalSource()->whereNull('moved_out_at');
+    }
+
+    public function scopeOperationalSource(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $source) => $source->whereNull('source')->orWhere('source', '!=', 'sintetis'));
     }
 }

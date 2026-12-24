@@ -11,20 +11,33 @@ use Illuminate\View\View;
 
 class TenantController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $contractFilter = $request->validate(['contract' => ['nullable', 'in:ending']])['contract'] ?? null;
+        $tenantsQuery = Tenant::with('room');
+        if ($contractFilter === 'ending') {
+            $tenantsQuery->operationallyActive()
+                ->whereNotNull('contract_ends_at')
+                ->whereDate('contract_ends_at', '>=', today())
+                ->whereDate('contract_ends_at', '<=', today()->addDays(30))
+                ->orderBy('contract_ends_at');
+        } else {
+            $tenantsQuery->latest();
+        }
+
         return view('tenants.index', [
-            'tenants' => Tenant::with('room')->latest()->paginate(10)->withQueryString(),
-            'activeTenantCount' => Tenant::where('source', '!=', 'sintetis')->whereNull('moved_out_at')->count(),
+            'tenants' => $tenantsQuery->paginate(10)->withQueryString(),
+            'activeTenantCount' => Tenant::operationallyActive()->count(),
             'tenantCount' => Tenant::count(),
             'rooms' => Room::orderBy('name')->get(),
+            'contractFilter' => $contractFilter,
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate(['room_id' => ['required', 'exists:rooms,id'], 'name' => ['required', 'string', 'max:120'], 'phone' => ['required', 'string', 'max:30'], 'email' => ['nullable', 'email', 'max:120'], 'started_at' => ['required', 'date'], 'due_day' => ['required', 'integer', 'between:1,28'], 'contract_ends_at' => ['nullable', 'date', 'after_or_equal:started_at'], 'monthly_rent'=>['nullable','integer','min:0'], 'contract_duration_months'=>['nullable','integer','min:1','max:120']]);
-        if (Tenant::where('room_id', $data['room_id'])->whereNull('moved_out_at')->exists()) {
+        if (Tenant::operationallyActive()->where('room_id', $data['room_id'])->exists()) {
             return back()->withInput()->withErrors(['room_id' => 'Pilih kamar yang belum ditempati.']);
         }
         DB::transaction(function () use ($data) {
@@ -42,7 +55,7 @@ class TenantController extends Controller
             return back()->withInput()->withErrors(['monthly_rent'=>'Tarif kontrak berjalan tidak dapat diubah di tengah periode. Catat tarif baru saat perpanjangan dengan memperbarui tanggal mulai kontrak.']);
         }
         if (empty($data['room_id']) && empty($data['moved_out_at'])) return back()->withInput()->withErrors(['room_id' => 'Pilih kamar sebelum menandai penghuni masih aktif.']);
-        $occupied = !empty($data['room_id']) && Tenant::where('room_id', $data['room_id'])->whereNull('moved_out_at')->where('id', '!=', $tenant->id)->exists();
+        $occupied = !empty($data['room_id']) && Tenant::operationallyActive()->where('room_id', $data['room_id'])->where('id', '!=', $tenant->id)->exists();
         if ($occupied && empty($data['moved_out_at'])) return back()->withInput()->withErrors(['room_id' => 'Pilih kamar yang belum ditempati.']);
         if (!empty($data['room_id'])) $data['room_name'] = Room::findOrFail($data['room_id'])->name;
         DB::transaction(function () use ($tenant,$data) {

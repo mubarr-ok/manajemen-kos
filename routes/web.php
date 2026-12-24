@@ -17,6 +17,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/keluar', [AuthController::class, 'destroy'])->name('logout');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/kamar', [RoomController::class, 'index'])->name('rooms.index');
+    Route::get('/kamar/{room}', [RoomController::class, 'show'])->name('rooms.show');
     Route::post('/kamar', [RoomController::class, 'store'])->name('rooms.store');
     Route::put('/kamar/{room}', [RoomController::class, 'update'])->name('rooms.update');
     Route::delete('/kamar/{room}', [RoomController::class, 'destroy'])->name('rooms.destroy');
@@ -28,6 +29,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/pembayaran', [PaymentController::class, 'store'])->name('payments.store');
     Route::delete('/pembayaran/{payment}', [PaymentController::class, 'destroy'])->name('payments.destroy');
     Route::get('/simulasi', [SimulationController::class, 'index'])->name('simulations.index');
+    Route::get('/simulasi/hitung', fn () => redirect()->route('simulations.index'));
     Route::post('/simulasi/hitung', [SimulationController::class, 'calculate'])->name('simulations.calculate');
     Route::post('/simulasi/simpan', [SimulationController::class, 'save'])->name('simulations.save');
     Route::get('/simulasi/data', [SimulationController::class, 'status'])->name('simulations.status');

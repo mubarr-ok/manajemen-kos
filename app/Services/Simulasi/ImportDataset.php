@@ -16,10 +16,10 @@ class ImportDataset
         'Kompetitor_3km' => ['id_listing','nama_kos','kecamatan','tipe_penghuni','harga_bulanan','ada_ac','km_dalam','wifi','ukuran_m2','kamar_tersedia','rating','jumlah_review','lat','lon','url','jarak_km'],
     ];
 
-    public function import(string $path, bool $fresh = false, string $source = 'riil'): array
+    public function import(string $path, bool $fresh = false, string $source = 'riil', bool $dryRun = false): array
     {
         if (!is_file($path)) throw new RuntimeException('Berkas sumber tidak ditemukan.');
-        if (!in_array($source, ['riil','sintetis'], true)) throw new RuntimeException('Sumber harus riil atau sintetis.');
+        if (!in_array($source, ['riil','sintetis','whatif'], true)) throw new RuntimeException('Sumber harus riil, sintetis, atau whatif.');
         $sheets = app(XlsxReader::class)->read($path);
         $errors = [];
         foreach (array_merge(array_keys(self::REQUIRED), ['Param_Skenario','Asumsi']) as $name) {
@@ -110,15 +110,17 @@ class ImportDataset
         if ($errors) throw new RuntimeException(implode("\n", array_unique($errors)));
 
         $hash = hash_file('sha256', $path);
-        $old = DB::table('sim_datasets')->where('source',$source)->where('sha256', $hash)->first();
-        if ($old && !$fresh) return ['dataset_id' => $old->id, 'row_count' => $old->row_count, 'unchanged' => true, 'warnings' => json_decode($old->warnings ?: '[]', true)];
         $warnings = [];
         $months = count($records['Biaya_Tetap'] ?? []);
         if ($months < 12) $warnings[] = 'Riwayat kurang dari 12 bulan; parameter bawaan dipakai untuk estimasi perilaku.';
+        if ($source === 'whatif') $warnings[] = 'Workbook berisi data operasional sintetis dan listing pasar. Data operasional KosKita tetap menjadi sumber utama; workbook hanya memberi asumsi dan pembanding.';
+        if ($dryRun) return ['dataset_id'=>null,'row_count'=>array_sum(array_map('count',$records)),'unchanged'=>false,'warnings'=>$warnings,'sha256'=>$hash];
+        $old = DB::table('sim_datasets')->where('source',$source)->where('sha256', $hash)->first();
+        if ($old && !$fresh) return ['dataset_id' => $old->id, 'row_count' => $old->row_count, 'unchanged' => true, 'warnings' => json_decode($old->warnings ?: '[]', true)];
         $datasetId = DB::transaction(function () use ($hash, $path, $records, $fresh, $source, $warnings) {
             $existing = DB::table('sim_datasets')->where('source',$source)->first();
-            if ($existing && !$fresh) throw new RuntimeException('Dataset simulasi sudah ada. Gunakan --fresh untuk menggantinya.');
-            if ($existing) DB::table('sim_datasets')->where('id', $existing->id)->delete();
+            if ($existing && !$fresh && $source !== 'whatif') throw new RuntimeException('Dataset simulasi sudah ada. Gunakan --fresh untuk menggantinya.');
+            if ($existing && $fresh && $source !== 'whatif') DB::table('sim_datasets')->where('id', $existing->id)->delete();
             $id = DB::table('sim_datasets')->insertGetId([
                 'source'=>$source, 'filename'=>basename($path), 'sha256'=>$hash,
                 'row_count'=>array_sum(array_map('count', $records)), 'warnings'=>json_encode($warnings),

@@ -7,18 +7,37 @@
     </div>
 
     <section class="panel table-panel" aria-labelledby="tenant-list-title">
-        <div class="panel-heading"><div><h2 id="tenant-list-title">Daftar penghuni</h2><p>{{ $activeTenantCount }} aktif · {{ $tenantCount }} total</p></div></div>
+        <div class="panel-heading">
+            <div><h2 id="tenant-list-title">{{ $contractFilter === 'ending' ? 'Kontrak berakhir dalam 30 hari' : 'Daftar penghuni' }}</h2><p>{{ $contractFilter === 'ending' ? $tenants->total().' penghuni perlu ditinjau' : $activeTenantCount.' aktif · '.$tenantCount.' total' }}</p></div>
+            <form class="tenant-list-filter" method="GET" action="{{ route('tenants.index') }}" aria-label="Filter daftar penghuni">
+                <label id="tenant-contract-filter-label" for="tenant-contract-filter">Tampilkan</label>
+                <div class="select-menu" data-select-menu data-optional>
+                    <select class="select-native" id="tenant-contract-filter" name="contract" tabindex="-1" aria-hidden="true" onchange="this.form.requestSubmit()">
+                        <option value="" @selected(!$contractFilter)>Semua penghuni</option>
+                        <option value="ending" @selected($contractFilter === 'ending')>Kontrak berakhir · 30 hari</option>
+                    </select>
+                    <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="tenant-contract-filter-options" aria-labelledby="tenant-contract-filter-label tenant-contract-filter-value">
+                        <span id="tenant-contract-filter-value" data-select-value></span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="select-options" id="tenant-contract-filter-options" role="listbox" aria-label="Pilih filter penghuni" popover="manual" hidden>
+                        <button class="select-option" type="button" role="option" data-value="" aria-selected="{{ !$contractFilter ? 'true' : 'false' }}"><span class="option-copy"><span>Semua penghuni</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                        <button class="select-option" type="button" role="option" data-value="ending" aria-selected="{{ $contractFilter === 'ending' ? 'true' : 'false' }}"><span class="option-copy"><span>Kontrak berakhir · 30 hari</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                    </div>
+                </div>
+            </form>
+        </div>
         <div class="table-scroll">
             <table class="tenants-table">
                 <thead><tr><th scope="col">Penghuni</th><th scope="col">Kamar</th><th scope="col">Kontak</th><th scope="col">Mulai tinggal</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead>
                 <tbody>
                     @forelse($tenants as $tenant)
                         <tr>
-                            <td><div class="table-person"><div class="payment-avatar" aria-hidden="true">{{ strtoupper(substr($tenant->name, 0, 1)) }}</div><span><b>{{ $tenant->name }}</b>@if($tenant->source === 'sintetis')<small class="cell-sub sample-data-label">Data contoh</small>@endif</span></div></td>
+                            <td><div class="table-person"><div class="payment-avatar" aria-hidden="true">{{ strtoupper(substr($tenant->name, 0, 1)) }}</div><span><b>{{ $tenant->name }}</b></span></div></td>
                             <td><span class="room-chip">{{ $tenant->room?->name ?? $tenant->room_name ?? 'Kamar dihapus' }}</span></td>
                             <td><span>{{ $tenant->phone }}</span>@if($tenant->email)<small class="cell-sub">{{ $tenant->email }}</small>@endif</td>
-                            <td>{{ $tenant->started_at->translatedFormat('d M Y') }}</td>
-                            <td><span class="status {{ $tenant->moved_out_at ? 'left' : 'active' }}"><i></i>{{ $tenant->moved_out_at ? 'Sudah pindah' : 'Aktif' }}</span>@if($tenant->source === 'sintetis')<small class="cell-sub sample-data-label">Contoh</small>@endif</td>
+                            <td>{{ $tenant->started_at->translatedFormat('d M Y') }}@if($tenant->contract_ends_at)<small class="cell-sub">Kontrak s.d. {{ $tenant->contract_ends_at->translatedFormat('d M Y') }}</small>@endif</td>
+                            <td><span class="status {{ $tenant->moved_out_at ? 'left' : 'active' }}"><i></i>{{ $tenant->moved_out_at ? 'Sudah pindah' : 'Aktif' }}</span></td>
                             <td>
                                 <div class="action-group">
                                     <button class="icon-button" type="button" aria-label="Edit {{ $tenant->name }}" title="Edit" onclick="document.getElementById('edit-tenant-{{ $tenant->id }}').showModal()">
@@ -68,7 +87,25 @@
                                             <label>Tanggal akhir kontrak<input name="contract_ends_at" type="date" value="{{ $tenant->contract_ends_at?->format('Y-m-d') }}"></label>
                                             <label>Tarif sewa bulanan<div class="input-prefix"><span>Rp</span><input name="monthly_rent" type="number" min="0" value="{{ $tenant->monthly_rent ?? $tenant->room?->price ?? 0 }}"></div></label>
                                             <label>Durasi kontrak (bulan)<input name="contract_duration_months" type="number" min="1" max="120" value="{{ $tenant->contract_duration_months }}"></label>
-                                            <label>Keputusan kontrak <small>Jika diperpanjang, isi tanggal mulai periode baru.</small><select name="renewal_decision"><option value="Belum diputuskan" @selected(($tenant->renewal_decision ?? 'Belum diputuskan')==='Belum diputuskan')>Belum diputuskan</option><option value="Belum jatuh tempo" @selected($tenant->renewal_decision==='Belum jatuh tempo')>Belum jatuh tempo</option><option value="Diperpanjang" @selected($tenant->renewal_decision==='Diperpanjang')>Diperpanjang</option><option value="Tidak diperpanjang" @selected($tenant->renewal_decision==='Tidak diperpanjang')>Tidak diperpanjang</option></select></label>
+                                            @php($renewalValue = $tenant->renewal_decision ?? 'Belum diputuskan')
+                                            <label id="tenant-renewal-label-{{ $tenant->id }}">Keputusan kontrak <small>Jika diperpanjang, isi tanggal mulai periode baru.</small>
+                                                <div class="select-menu" data-select-menu>
+                                                    <select class="select-native" name="renewal_decision" tabindex="-1" aria-hidden="true">
+                                                        @foreach(['Belum diputuskan', 'Belum jatuh tempo', 'Diperpanjang', 'Tidak diperpanjang'] as $decisionOption)
+                                                            <option value="{{ $decisionOption }}" @selected($renewalValue === $decisionOption)>{{ $decisionOption }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="tenant-renewal-options-{{ $tenant->id }}" aria-labelledby="tenant-renewal-label-{{ $tenant->id }} tenant-renewal-value-{{ $tenant->id }}">
+                                                        <span id="tenant-renewal-value-{{ $tenant->id }}" data-select-value></span>
+                                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                                                    </button>
+                                                    <div class="select-options" id="tenant-renewal-options-{{ $tenant->id }}" role="listbox" aria-label="Pilih keputusan kontrak" popover="manual" hidden>
+                                                        @foreach(['Belum diputuskan', 'Belum jatuh tempo', 'Diperpanjang', 'Tidak diperpanjang'] as $decisionOption)
+                                                            <button class="select-option" type="button" role="option" data-value="{{ $decisionOption }}" aria-selected="{{ $renewalValue === $decisionOption ? 'true' : 'false' }}"><span class="option-copy"><span>{{ $decisionOption }}</span></span><span class="option-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span></button>
+                                                        @endforeach
+                                                    </div>
+                                                </div>
+                                            </label>
                                             <label>Tanggal jatuh tempo tiap bulan<input name="due_day" type="number" inputmode="numeric" min="1" max="28" value="{{ $tenant->due_day }}" required></label>
                                             <label>Tanggal pindah <small>Kosongkan jika masih tinggal</small><input name="moved_out_at" type="date" value="{{ $tenant->moved_out_at?->format('Y-m-d') }}"></label>
                                         </div>
@@ -78,7 +115,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6"><div class="empty-state"><b>Belum ada penghuni</b><p>Tambahkan penghuni untuk mengisi daftar ini.</p><a href="#form-penghuni" class="button primary">Tambah penghuni</a></div></td></tr>
+                        <tr><td colspan="6"><div class="empty-state"><b>{{ $contractFilter === 'ending' ? 'Tidak ada kontrak yang segera berakhir' : 'Belum ada penghuni' }}</b><p>{{ $contractFilter === 'ending' ? 'Tidak ada kontrak aktif yang berakhir dalam 30 hari ke depan.' : 'Tambahkan penghuni untuk mengisi daftar ini.' }}</p>@if($contractFilter === 'ending')<a href="{{ route('tenants.index') }}" class="button outline">Lihat semua penghuni</a>@else<a href="#form-penghuni" class="button primary">Tambah penghuni</a>@endif</div></td></tr>
                     @endforelse
                 </tbody>
             </table>
