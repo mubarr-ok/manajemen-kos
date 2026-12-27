@@ -11,6 +11,7 @@ use ZipArchive;
 class PaymentImportReader
 {
     public const HEADERS = ['tanggal_bayar', 'nomor_kamar', 'nama_penghuni', 'periode', 'nominal'];
+    public const MAX_DATA_ROWS = 2000;
 
     public function read(UploadedFile $file): array
     {
@@ -24,7 +25,14 @@ class PaymentImportReader
         $handle = fopen($path, 'rb');
         if (!$handle) throw new RuntimeException('Berkas CSV tidak dapat dibaca.');
         $rows = [];
-        while (($row = fgetcsv($handle)) !== false) $rows[] = array_map(fn ($value) => trim((string) $value), $row);
+        while (($row = fgetcsv($handle)) !== false) {
+            if (count($rows) >= self::MAX_DATA_ROWS + 1) {
+                fclose($handle);
+                throw new RuntimeException('Berkas hanya dapat memuat maksimal '.number_format(self::MAX_DATA_ROWS, 0, ',', '.').' baris pembayaran.');
+            }
+
+            $rows[] = array_map(fn ($value) => trim((string) $value), $row);
+        }
         fclose($handle);
         if (isset($rows[0][0])) $rows[0][0] = preg_replace('/^\xEF\xBB\xBF/', '', $rows[0][0]);
         return $this->normalize($rows);
@@ -68,7 +76,12 @@ class PaymentImportReader
         if (!$sheet) throw new RuntimeException('Isi lembar XLSX tidak valid.');
 
         $rows = [];
+        $sheetRowCount = 0;
         foreach ($sheet->sheetData->row ?? [] as $row) {
+            if (++$sheetRowCount > self::MAX_DATA_ROWS + 1) {
+                throw new RuntimeException('Berkas hanya dapat memuat maksimal '.number_format(self::MAX_DATA_ROWS, 0, ',', '.').' baris pembayaran.');
+            }
+
             $values = [];
             foreach ($row->c ?? [] as $cell) {
                 preg_match('/^[A-Z]+/', (string) $cell['r'], $column);
@@ -93,6 +106,10 @@ class PaymentImportReader
     private function normalize(array $rows): array
     {
         if (!$rows) throw new RuntimeException('Berkas tidak berisi baris data.');
+        if (count($rows) > self::MAX_DATA_ROWS + 1) {
+            throw new RuntimeException('Berkas hanya dapat memuat maksimal '.number_format(self::MAX_DATA_ROWS, 0, ',', '.').' baris pembayaran.');
+        }
+
         $headers = array_map(fn ($header) => strtolower(trim((string) $header)), array_shift($rows));
         if (count($headers) !== count(self::HEADERS) || count(array_unique($headers)) !== count(self::HEADERS)
             || array_diff(self::HEADERS, $headers) || array_diff($headers, self::HEADERS)) {

@@ -47,6 +47,7 @@ Warna hangat · Aksen lime · Navigasi samping · Kartu dan tabel responsif
 - [Bentuk, jarak, dan elevasi](#bentuk-jarak-dan-elevasi)
 - [Motion](#motion)
 - [Aksesibilitas dan responsif](#aksesibilitas-dan-responsif)
+- [Keamanan UI dan deployment](#keamanan-ui-dan-deployment)
 - [Checklist perubahan UI](#checklist-perubahan-ui)
 
 ## Arah produk
@@ -184,9 +185,11 @@ Format yang dipakai: rupiah dengan titik ribuan (`Rp 850.000`), tanggal singkat 
 
 ### Impor data
 
-- Form unggah berada di panel terpisah dengan batas berkas 5 MB dan tautan template CSV.
+- Form unggah berada di panel terpisah dengan batas berkas 5 MB, maksimal 2.000 baris data, dan tautan template CSV.
 - Halaman tinjauan menampilkan jumlah baris siap, bermasalah, dan dilewati; tabel menunjukkan alasan validasi per baris.
 - Sebelum konfirmasi, jelaskan jumlah pembayaran yang akan ditambahkan. Saat selesai, tampilkan kode batch, jumlah ditambahkan, dan jumlah dilewati.
+- Batch yang masih dalam status pemeriksaan memiliki tindakan **Batalkan pemeriksaan** dengan dialog konfirmasi. Tindakan ini mempertahankan pratinjau di riwayat dan tidak menambahkan pembayaran.
+- Jelaskan batas 10 batch pemeriksaan tertunda dan throttle tiga request per menit melalui pesan kesalahan yang dekat dengan form; jangan mengandalkan warna saja.
 - Batch impor memakai status dan label sumber agar riwayat data dapat ditelusuri. Kesalahan tidak boleh membuat sebagian pembayaran tersimpan.
 
 ### Autentikasi
@@ -256,6 +259,14 @@ Gunakan kelipatan 4 px untuk jarak. Panel desktop umumnya berpadding 24 px, pane
 - Status memakai teks dan warna. Pastikan teks kecil tetap kontras; hindari `--clay` sebagai teks kecil di atas putih. Label tabel pada tampilan mobile tetap terlihat dan tidak bergantung pada warna saja.
 - Sasaran sentuh minimal 44 × 44 px untuk kontrol utama.
 - Pastikan konten tetap dapat digunakan pada lebar 320 px dan zoom browser 200%, tanpa menyembunyikan aksi penting.
+
+## Keamanan UI dan deployment
+
+- Pesan validasi unggahan menyebut batas ukuran/baris atau tindakan berikutnya tanpa menampilkan stack trace, path server, atau isi exception.
+- Status batch impor dibedakan jelas: perlu diperiksa, selesai, atau dibatalkan. Konfirmasi impor dan pembatalan menjelaskan dampaknya sebelum tindakan dijalankan.
+- Batas unggahan saat ini adalah 5 MB dan 2.000 baris data. Saat jumlah batch pemeriksaan tertunda mencapai 10 atau rate limit aktif, tampilkan pesan yang bisa dipahami dan arahkan pengguna menyelesaikan/membatalkan batch lama atau menunggu.
+- Jangan menaruh rahasia, kredensial, atau nilai `.env` di UI, dokumentasi tangkapan layar, maupun pesan error.
+- Untuk produksi, debug Laravel dinonaktifkan dan aplikasi memakai HTTPS dengan cookie sesi secure. Ini adalah pengaturan deployment, bukan token visual.
 
 ## Checklist perubahan UI
 

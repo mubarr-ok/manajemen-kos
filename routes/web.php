@@ -40,7 +40,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/simulasi/{scenario}/ekspor/{format}', [SimulationController::class, 'export'])->whereNumber('scenario')->whereIn('format',['csv','xlsx'])->name('simulations.export.format');
     Route::get('/impor/template', [ImportController::class, 'template'])->name('imports.template');
     Route::get('/impor', [ImportController::class, 'index'])->name('imports.index');
-    Route::post('/impor', [ImportController::class, 'store'])->name('imports.store');
+    Route::post('/impor', [ImportController::class, 'store'])->middleware('throttle:3,1')->name('imports.store');
     Route::get('/impor/{batch}', [ImportController::class, 'show'])->name('imports.show');
-    Route::post('/impor/{batch}/konfirmasi', [ImportController::class, 'confirm'])->name('imports.confirm');
+    Route::post('/impor/{batch}/batal', [ImportController::class, 'cancel'])->middleware('throttle:3,1')->name('imports.cancel');
+    Route::post('/impor/{batch}/konfirmasi', [ImportController::class, 'confirm'])->middleware('throttle:3,1')->name('imports.confirm');
 });

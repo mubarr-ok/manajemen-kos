@@ -11,7 +11,7 @@ Aplikasi manajemen kos berbasis Laravel dengan tampilan responsif berbahasa Indo
 [![UI](https://img.shields.io/badge/UI-responsive-C8F135?labelColor=493628)](DESIGN.md)
 [![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20SQLite-493628)](#menjalankan-di-lokal)
 
-[Mulai menggunakan](#menjalankan-di-lokal) · [Panduan UI](DESIGN.md) · [Fitur](#fitur)
+[Mulai menggunakan](#menjalankan-di-lokal) · [Panduan UI](DESIGN.md) · [Alur pengguna](docs/USERFLOW.md) · [Fitur](#fitur)
 
 </div>
 
@@ -106,6 +106,8 @@ Untuk memperbarui data warehouse secara manual, jalankan `php artisan dw:refresh
 
 Spesifikasi kebutuhan produk saat ini ada di [PRD.md](PRD.md).
 
+Lihat [User Flow](docs/USERFLOW.md) untuk alur login, pengelolaan kamar/penghuni/pembayaran, impor, dashboard, dan simulasi.
+
 ### Simulasi dan data baseline
 
 Simulasi kenaikan tarif memakai kamar, kontrak, dan biaya dari aplikasi atau baseline workbook. Lengkapi tipe kamar dan data kontrak, lalu buka **Data dan asumsi simulasi** untuk meninjau cakupan baseline dan mengisi profil biaya. Perubahan profil biaya menyimpan versi baru agar skenario lama tetap dapat ditelusuri.
@@ -120,13 +122,19 @@ Workbook perlu memiliki sheet `Kamar`, `Kontrak_Penghuni`, `Biaya_Tetap`, dan `B
 
 Pada halaman **Simulasi**, bagian **Data kompetitor** menyediakan template CSV dan unggah CSV/XLSX. CSV menggunakan kolom `nama_kos`, `harga_bulanan`, `ada_ac`, dan opsional `jarak_km`. Untuk Excel, gunakan sheet `Kompetitor_3km` dengan kolom wajib `nama_kos`, `harga_bulanan`, dan `ada_ac`. Setiap unggahan menjadi snapshot pembanding terbaru; unggahan yang sama tidak menggandakan data.
 
-Impor pembayaran tersedia dari tombol **Impor pembayaran** di halaman Pembayaran. Unggah template CSV/XLSX, periksa baris dan alasan validasinya, lalu konfirmasi untuk menambah transaksi.
+Impor pembayaran tersedia dari tombol **Impor pembayaran** di halaman Pembayaran. Unggah CSV/XLSX hingga 5 MB dan 2.000 baris data, periksa baris dan alasan validasinya, lalu konfirmasi untuk menambah transaksi. Maksimal 10 batch dapat menunggu pemeriksaan; batch yang belum diproses dapat dibatalkan. Endpoint impor dibatasi tiga permintaan per menit.
 
 Lihat [model simulasi](docs/SIMULASI-MODEL.md) untuk sumber data, rumus, asumsi, dan batasan yang masih berlaku.
 
 > **Pengembangan UI:** jalankan `npm run dev` di terminal kedua agar perubahan CSS dimuat langsung. Perintah ini menggantikan `npm run build` selama proses pengembangan.
 
 > **Keamanan:** jangan unggah file `.env` atau membagikan kredensial database. Gunakan `.env.example` sebagai template.
+
+### Konfigurasi produksi
+
+Sebelum membuka aplikasi melalui internet, gunakan HTTPS dan pastikan `.env` produksi memuat `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` dengan alamat HTTPS, dan `SESSION_SECURE_COOKIE=true`. Jangan gunakan kredensial database bawaan atau kata sandi pemilik yang mudah ditebak. Atur reverse proxy tepercaya, backup database, serta izin tulis hanya untuk direktori `storage` dan `bootstrap/cache`.
+
+Per 27 Desember 2026, `composer audit --locked --no-dev` masih melaporkan advisory keamanan pada beberapa dependensi produksi. Tinjau dan perbarui dependensi yang terdampak sebelum deployment internet-facing; pembaruan Carbon saja belum menyelesaikan seluruh advisory.
 
 ## Struktur proyek
 
@@ -138,6 +146,7 @@ resources/views/     Halaman Blade
 resources/css/       Entry stylesheet Vite
 public/css/          Gaya komponen aplikasi
 docs/assets/         Ilustrasi UI untuk dokumentasi
+docs/USERFLOW.md     Diagram alur pengguna
 routes/web.php       Rute halaman
 DESIGN.md            Panduan UI dan token desain
 ```

@@ -1,8 +1,10 @@
 # PRD — KosKita
 
-**Versi:** 1.0  
-**Status:** Menggambarkan implementasi aplikasi per 24 Desember 2026  
+**Versi:** 1.1
+**Status:** Menggambarkan implementasi aplikasi per 27 Desember 2026
 **Produk:** Sistem manajemen kos untuk pemilik/pengelola kos
+
+> Lihat [User Flow](docs/USERFLOW.md) untuk jalur utama, percabangan, dan hasil setiap tindakan pengguna.
 
 ## 1. Ringkasan produk
 
@@ -50,7 +52,7 @@ Pengguna dapat mencatat nama, kontak, kamar, tanggal mulai tinggal, tanggal akhi
 
 Pengguna dapat mencatat pembayaran untuk satu penghuni dan periode sewa. Nominal diisi manual dan boleh berbeda dari tarif; aplikasi memberi peringatan jika berbeda. Satu penghuni tidak boleh memiliki pembayaran ganda untuk periode yang sama.
 
-Riwayat pembayaran mendukung pencarian, filter penghuni/periode, pengurutan berdasarkan tanggal, nama, nominal, dan periode, serta pagination maksimal 10 baris. Impor transaksi dilakukan melalui alur unggah, tinjau validasi, lalu konfirmasi.
+Riwayat pembayaran mendukung pencarian, filter penghuni/periode, pengurutan berdasarkan tanggal, nama, nominal, dan periode, serta pagination maksimal 10 baris. Impor transaksi dilakukan melalui alur unggah, tinjau validasi, lalu konfirmasi. Unggahan CSV/XLSX dibatasi 5 MB dan maksimal 2.000 baris data per berkas. Endpoint unggah dan konfirmasi dibatasi tiga permintaan per menit; maksimal 10 batch periksa dapat menunggu per pemilik. Batch yang belum dikonfirmasi dapat dibatalkan dan tetap tersimpan di riwayat tanpa menambahkan pembayaran.
 
 ### 4.5 Simulasi kenaikan tarif
 
@@ -70,6 +72,10 @@ Setelah konfirmasi penghapusan kamar atau pembayaran, dan setelah konfirmasi pen
 
 Perintah Artisan dapat mengimpor baseline kamar, kontrak, biaya tetap, dan biaya variabel dari workbook. Impor mengikuti aturan deduplikasi dan perlindungan data operasional yang diterapkan layanan impor.
 
+### 4.8 Keamanan deployment
+
+Sebelum aplikasi dibuka dari internet, lingkungan produksi harus menggunakan HTTPS, `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` HTTPS, dan cookie sesi `SESSION_SECURE_COOKIE=true`. Rahasia hanya disimpan pada environment server. Reverse proxy tepercaya, izin tulis direktori, dan backup perlu dikonfigurasi sesuai lingkungan deployment.
+
 ## 5. Aturan bisnis utama
 
 1. Kamar dianggap tersedia jika tidak memiliki penghuni operasional aktif.
@@ -80,6 +86,8 @@ Perintah Artisan dapat mengimpor baseline kamar, kontrak, biaya tetap, dan biaya
 6. Data simulasi dan pembayaran sintetis tidak boleh dianggap sebagai transaksi operasional nyata.
 7. Respons penghuni dalam simulasi ditampilkan sebagai asumsi sampai tersedia data pembanding riil.
 8. Penghapusan dapat dibatalkan selama lima detik sebelum permintaan dikirim.
+9. Pemeriksaan ketersediaan kamar dan penyimpanan penempatan penghuni dilakukan dalam transaksi dengan row lock agar request bersamaan tidak menempatkan dua penghuni aktif pada kamar yang sama.
+10. Impor dibatasi jumlah baris, laju request, dan jumlah batch pemeriksaan yang belum selesai.
 
 ## 6. Kebutuhan nonfungsional
 
@@ -89,6 +97,9 @@ Perintah Artisan dapat mengimpor baseline kamar, kontrak, biaya tetap, dan biaya
 - Tabel panjang memakai pagination dan tampilan mobile yang terbaca.
 - Validasi server dilakukan untuk input dan impor.
 - Rahasia aplikasi disimpan di `.env`, bukan di repository.
+- Impor dari luar dibatasi ukuran dan jumlah baris, serta endpoint impor diberi rate limit.
+- Operasi penempatan penghuni mengunci kamar selama transaksi pemeriksaan dan penyimpanan.
+- Konfigurasi produksi menonaktifkan debug dan mengirim cookie sesi hanya lewat HTTPS.
 
 ## 7. Kriteria penerimaan ringkas
 
@@ -100,6 +111,8 @@ Perintah Artisan dapat mengimpor baseline kamar, kontrak, biaya tetap, dan biaya
 - Aksi hapus/pindah menyediakan waktu undo lima detik sebelum request dikirim.
 - Simulasi kenaikan tarif dapat dihitung dan hasilnya tidak mengubah data operasional.
 - Halaman data/asumsi menjelaskan input yang digunakan dan mempertahankan pengeditan profil biaya.
+- Berkas impor di atas 2.000 baris ditolak; batch tertunda ke-11 ditolak sampai batch sebelumnya diselesaikan atau dibatalkan.
+- Dua request penempatan bersamaan tidak menghasilkan dua penghuni aktif di satu kamar pada MySQL.
 
 ## 8. Di luar ruang lingkup antarmuka saat ini
 

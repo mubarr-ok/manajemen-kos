@@ -19,6 +19,8 @@ use Throwable;
 
 class ImportController extends Controller
 {
+    private const MAX_REVIEW_BATCHES = 10;
+
     public function index(): View
     {
         return view('imports.index', ['batches' => ImportBatch::withCount('rows')->latest()->paginate(10)]);
@@ -35,6 +37,11 @@ class ImportController extends Controller
     public function store(Request $request, PaymentImportReader $reader): RedirectResponse
     {
         $request->validate(['file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:5120']]);
+
+        if (ImportBatch::where('user_id', $request->user()->id)->where('status', 'review')->count() >= self::MAX_REVIEW_BATCHES) {
+            return back()->withErrors(['file' => 'Selesaikan atau hapus batch impor yang masih menunggu pemeriksaan sebelum mengunggah berkas baru.']);
+        }
+
         try {
             $rows = $reader->read($request->file('file'));
         } catch (RuntimeException $exception) {
@@ -42,6 +49,13 @@ class ImportController extends Controller
         }
 
         $batch = DB::transaction(function () use ($request, $rows) {
+            // Serialize batch creation per owner so simultaneous uploads cannot
+            // exceed the number of pending review batches.
+            DB::table('users')->where('id', $request->user()->id)->lockForUpdate()->first();
+            if (ImportBatch::where('user_id', $request->user()->id)->where('status', 'review')->count() >= self::MAX_REVIEW_BATCHES) {
+                return null;
+            }
+
             $batch = ImportBatch::create([
                 'code' => 'TEMP-'.str()->random(8),
                 'user_id' => $request->user()->id,
@@ -68,6 +82,10 @@ class ImportController extends Controller
             return $batch;
         });
 
+        if (!$batch) {
+            return back()->withErrors(['file' => 'Selesaikan atau hapus batch impor yang masih menunggu pemeriksaan sebelum mengunggah berkas baru.']);
+        }
+
         return redirect()->route('imports.show', $batch)->with('success', 'Berkas siap diperiksa sebelum pembayaran ditambahkan.');
     }
 
@@ -82,8 +100,26 @@ class ImportController extends Controller
         ]);
     }
 
+    public function cancel(Request $request, ImportBatch $batch): RedirectResponse
+    {
+        abort_unless($batch->user_id === null || (int) $batch->user_id === (int) $request->user()->id, 404);
+
+        $cancelled = DB::transaction(function () use ($batch) {
+            $lockedBatch = ImportBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
+            if ($lockedBatch->status !== 'review') return false;
+
+            $lockedBatch->update(['status' => 'cancelled']);
+            return true;
+        });
+
+        if (!$cancelled) return back()->with('error', 'Batch ini sudah selesai atau dibatalkan.');
+
+        return redirect()->route('imports.index')->with('success', 'Pemeriksaan dibatalkan. Tidak ada pembayaran yang ditambahkan.');
+    }
+
     public function confirm(Request $request, ImportBatch $batch, WarehouseRefresh $warehouse): RedirectResponse
     {
+        abort_unless($batch->user_id === null || (int) $batch->user_id === (int) $request->user()->id, 404);
         if ($batch->status !== 'review') return back()->with('error', 'Batch ini sudah selesai diproses.');
         if ($batch->rows()->where('status', 'invalid')->exists() && !$request->boolean('skip_invalid')) {
             return back()->withErrors(['import' => 'Lewati baris bermasalah atau unggah ulang berkas sebelum melanjutkan.']);
