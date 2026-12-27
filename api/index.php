@@ -1,5 +1,11 @@
 <?php
 
+// Vercel terminates TLS before forwarding the request to PHP.
+if (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') {
+    $_SERVER['HTTPS'] = 'on';
+    $_SERVER['SERVER_PORT'] = '443';
+}
+
 // Vercel mounts the application read-only. Laravel needs these paths before
 // package discovery and provider registration, even on the first request.
 $runtime = sys_get_temp_dir().'/koskita';
@@ -18,10 +24,11 @@ $_SERVER['APP_ROUTES_CACHE'] = $runtime.'/bootstrap/routes.php';
 $_SERVER['APP_EVENTS_CACHE'] = $runtime.'/bootstrap/events.php';
 $_SERVER['VIEW_COMPILED_PATH'] = $runtime.'/framework/views';
 
-// Keep explicitly configured Vercel drivers, including shared session stores.
+// Use the current deployment for Vite assets unless a CDN is configured.
 foreach ([
     'APP_ENV' => 'production',
     'APP_DEBUG' => 'false',
+    'ASSET_URL' => '/',
     'LOG_CHANNEL' => 'stderr',
     'SESSION_DRIVER' => 'cookie',
     'SESSION_SECURE_COOKIE' => 'true',

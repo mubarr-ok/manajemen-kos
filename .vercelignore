@@ -3,6 +3,7 @@
 !.env.example
 .git
 node_modules
+public/hot
 vendor
 tests
 database/*.sqlite
