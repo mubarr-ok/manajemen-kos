@@ -12,6 +12,7 @@
 /database/*.sqlite
 /dataset_simulasi_kos.xlsx
 .env
+.env.cloud
 .env.*
 !.env.example
 .phpunit.cache
