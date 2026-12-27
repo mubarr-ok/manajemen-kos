@@ -7,7 +7,7 @@
 Aplikasi manajemen kos berbasis Laravel dengan tampilan responsif berbahasa Indonesia.
 
 [![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)](https://laravel.com)
-[![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)](https://www.php.net)
+[![PHP](https://img.shields.io/badge/PHP-8.4.1%2B-777BB4?logo=php&logoColor=white)](https://www.php.net)
 [![UI](https://img.shields.io/badge/UI-responsive-C8F135?labelColor=493628)](DESIGN.md)
 [![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20SQLite-493628)](#menjalankan-di-lokal)
 
@@ -42,7 +42,7 @@ Dashboard memakai data warehouse sederhana untuk tren dan KPI; ETL juga dapat di
 
 ## Teknologi
 
-- Laravel 12 dan PHP 8.2+
+- Laravel 12 dengan PHP 8.4.1 atau lebih baru sesuai `composer.lock`
 - XLSX: pembaca OOXML memakai ekstensi PHP ZIP/XML bawaan
 - Blade
 - Tailwind CSS 4 dan Vite
@@ -135,6 +135,12 @@ Lihat [model simulasi](docs/SIMULASI-MODEL.md) untuk sumber data, rumus, asumsi,
 Sebelum membuka aplikasi melalui internet, gunakan HTTPS dan pastikan `.env` produksi memuat `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` dengan alamat HTTPS, dan `SESSION_SECURE_COOKIE=true`. Jangan gunakan kredensial database bawaan atau kata sandi pemilik yang mudah ditebak. Atur reverse proxy tepercaya, backup database, serta izin tulis hanya untuk direktori `storage` dan `bootstrap/cache`.
 
 Per 27 Desember 2026, `composer audit --locked --no-dev` masih melaporkan advisory keamanan pada beberapa dependensi produksi. Tinjau dan perbarui dependensi yang terdampak sebelum deployment internet-facing; pembaruan Carbon saja belum menyelesaikan seluruh advisory.
+
+#### Deployment di Vercel
+
+Gunakan root repositori sebagai **Root Directory**. [vercel.json](vercel.json) mengatur build Vite dan menjalankan [api/index.php](api/index.php) dengan PHP 8.5. Isi `APP_KEY` yang tetap, `APP_URL` berawalan HTTPS, serta konfigurasi MySQL di **Environment Variables** untuk lingkungan yang dituju. File `.env` lokal dikecualikan dari deployment.
+
+Saat fungsi dimulai, KosKita menyiapkan cache Laravel dan Blade di `/tmp/koskita`. Setiap instance punya ruang sementara sendiri. Gunakan `SESSION_DRIVER=cookie` (bawaan di Vercel) atau penyimpanan sesi bersama yang sudah disiapkan. Jika log memuat `[KosKita bootstrap]`, periksa exception pertama pada request yang sama di **Runtime Logs**.
 
 ## Struktur proyek
 
