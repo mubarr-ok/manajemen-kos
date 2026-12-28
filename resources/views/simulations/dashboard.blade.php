@@ -2,16 +2,17 @@
     $projection = $result['projection'] ?? [];
     $firstProjection = $projection[0] ?? [];
     $lastProjection = $projection ? $projection[array_key_last($projection)] : [];
+    $hasCosts = $result['profit_available'] ?? false;
     $profitDelta = (int) ($lastProjection['cumulative_delta'] ?? 0);
     $baseRevenue = (int) ($lastProjection['base_revenue'] ?? 0);
     $newRevenue = (int) ($lastProjection['revenue'] ?? 0);
     $revenueDiff = $newRevenue - $baseRevenue;
     $revenuePct = $baseRevenue > 0 ? ($revenueDiff / $baseRevenue) * 100 : null;
     $occupied = (float) ($lastProjection['occupied'] ?? 0);
-    $roomCount = max(1, (int) ($baseline['room_count'] ?? 0));
-    $occupancyPct = min(100, max(0, ($occupied / $roomCount) * 100));
-    $safeOccupied = $result['safe_extra_vacancy'] === null ? null : max(0, $occupied - $result['safe_extra_vacancy']);
-    $safePct = $safeOccupied === null ? null : min(100, max(0, ($safeOccupied / $roomCount) * 100));
+    $roomCount = (int) $baseline['room_count'];
+    $occupancyPct = min(100, max(0, ($occupied / max(1, $roomCount)) * 100));
+    $safeOccupied = !$hasCosts || $result['safe_extra_vacancy'] === null ? null : max(0, $occupied - $result['safe_extra_vacancy']);
+    $safePct = $safeOccupied === null ? null : min(100, max(0, ($safeOccupied / max(1, $roomCount)) * 100));
     $avgNewRent = (int) ($lastProjection['proposed_rate'] ?? 0);
     $competitorPrices = collect($records['Kompetitor_3km'] ?? [])->map(fn ($row) => (int) ($row['data']['harga_bulanan'] ?? 0))->filter(fn ($price) => $price > 0)->sort()->values();
     $competitorMedian = $competitorPrices->isNotEmpty() ? (int) $competitorPrices->median() : null;
@@ -57,7 +58,7 @@
     <div class="simulation-dashboard-actions simulation-dashboard-actions-top">
         <div class="sim-studio-summary">
             @include('simulations.plan-summary')
-            <p>Sumber: {{ $source_label ?? 'data simulasi' }}. Respons penghuni adalah asumsi, bukan prediksi.</p>
+            <p>Kamar dan kontrak dari KosKita · {{ $costSource }} · {{ $parameterSnapshot ? 'Respons penghuni berdasarkan asumsi' : 'Dampak pada jumlah penghuni dianggap nol' }}</p>
         </div>
         <div class="simulation-dashboard-action-buttons">
             <button type="button" class="button outline" data-open-save-plan aria-haspopup="dialog" aria-controls="save-plan-dialog">Simpan rencana</button>
@@ -158,14 +159,21 @@
     <article class="simulation-decision-primary sim-kpi-card">
         <div class="decision-card-heading">
             <span>Tambahan laba · {{ count($projection) }} bln</span>
+            @if($hasCosts)
             <span class="decision-pill">{{ $profitDelta >= 0 ? 'Dampak positif' : 'Perlu ditinjau' }}</span>
+            @endif
         </div>
+        @if($hasCosts)
         <div class="sim-kpi-value-row">
             <strong>{{ $profitDelta >= 0 ? '+' : '−' }}Rp {{ number_format(abs($profitDelta), 0, ',', '.') }}</strong>
         </div>
         <div class="sim-kpi-foot">
             <p>{{ !empty($result['payback_month']) ? 'Impas kumulatif pada bulan ke-'.$result['payback_month'] : 'Belum impas dalam '.count($projection).' bulan' }}</p>
         </div>
+        @else
+            <div class="sim-kpi-value-row"><strong>Belum tersedia</strong></div>
+            <div class="sim-kpi-foot"><a href="{{ route('simulations.status') }}">Isi biaya untuk menghitung laba</a></div>
+        @endif
     </article>
 
     <article class="simulation-decision-card sim-kpi-card">
@@ -222,7 +230,7 @@
             @endif
         </div>
         <div class="sim-kpi-foot">
-            <small>@if($competitorMedian) Median sekitar: Rp {{ number_format($competitorMedian, 0, ',', '.') }} @else Belum ada data pembanding di workbook @endif</small>
+            <small>@if($competitorMedian) Median sekitar: Rp {{ number_format($competitorMedian, 0, ',', '.') }} @else Belum ada harga pembanding @endif</small>
         </div>
     </article>
 </section>
@@ -231,7 +239,9 @@
     <section class="simulation-dashboard-panel simulation-trend-panel" aria-labelledby="simulation-trend-title">
         <header class="simulation-dashboard-panel-heading">
             <div><h2 id="simulation-trend-title">Perbandingan pemasukan {{ count($projection) }} bulan</h2><p>Garis lime menunjukkan pemasukan setelah kenaikan; garis cokelat menunjukkan tarif tetap.</p></div>
+            @if($hasCosts)
             <span class="simulation-break-even">@if(!empty($result['payback_month'])) Impas bulan ke-{{ $result['payback_month'] }} @else Belum impas @endif</span>
+            @endif
         </header>
         <figure class="simulation-trend-chart">
             <div class="simulation-trend-chart-scroll" tabindex="0" aria-label="Grafik dapat digulir mendatar pada layar sempit">
@@ -246,7 +256,7 @@
                 @endforeach
             </svg>
             </div>
-            <figcaption><span><i class="trend-key-base"></i>Tarif tetap · Rp {{ number_format($baseRevenue, 0, ',', '.') }}/bln</span><span><i class="trend-key-scenario"></i>Setelah kenaikan</span><strong>Selisih kumulatif {{ $profitDelta >= 0 ? '+' : '−' }}Rp {{ number_format(abs($profitDelta), 0, ',', '.') }}</strong></figcaption>
+            <figcaption><span><i class="trend-key-base"></i>Tarif tetap · Rp {{ number_format($baseRevenue, 0, ',', '.') }}/bln</span><span><i class="trend-key-scenario"></i>Setelah kenaikan</span>@if($hasCosts)<strong>Selisih kumulatif {{ $profitDelta >= 0 ? '+' : '−' }}Rp {{ number_format(abs($profitDelta), 0, ',', '.') }}</strong>@endif</figcaption>
         </figure>
         <details class="simulation-chart-data"><summary>Lihat angka grafik</summary><div class="table-scroll"><table class="sim-projection-table"><thead><tr><th>Bulan</th><th>Tarif tetap</th><th>Setelah kenaikan</th></tr></thead><tbody>@foreach($projection as $line)<tr><td>{{ $line['month'] }}</td><td>Rp {{ number_format($line['base_revenue'], 0, ',', '.') }}</td><td>Rp {{ number_format($line['revenue'], 0, ',', '.') }}</td></tr>@endforeach</tbody></table></div></details>
     </section>
@@ -257,10 +267,21 @@
             @forelse($nearestTenants as $tenant)
                 <article><span class="nearby-room-number">{{ $tenant['room_id'] }}</span><div><strong>{{ $tenant['tenant_id'] }}</strong><small>{{ $currentMode === 'renewal' ? 'Tarif baru saat kontrak berakhir' : 'Tarif baru berlaku mulai '.$tenant['effective_month'] }}</small></div><b>Rp {{ number_format($tenant['new_rent'], 0, ',', '.') }}</b></article>
             @empty
-                <p class="simulation-empty-state">Belum ada kontrak yang terdampak pada rentang tanggal ini.</p>
+                <p class="simulation-empty-state">
+                    @if($currentMode === 'renewal')
+                        Tidak ada kontrak aktif yang tercatat berakhir pada
+                        {{ \Carbon\CarbonImmutable::createFromFormat('!Y-m', $firstProjection['month'])->translatedFormat('M Y') }}
+                        sampai {{ \Carbon\CarbonImmutable::createFromFormat('!Y-m', $lastProjection['month'])->translatedFormat('M Y') }}.
+                        Periksa tanggal akhir kontrak di menu Penghuni.
+                    @else
+                        Belum ada penghuni aktif untuk tipe kamar ini.
+                    @endif
+                </p>
             @endforelse
         </div>
+        @if($nearestTenants->isNotEmpty())
         <p class="simulation-tenant-count">Menampilkan {{ $nearestTenants->count() }} kontrak dari {{ count($result['affected_tenants'] ?? []) }} penghuni terdampak.</p>
+        @endif
     </section>
 </div>
 

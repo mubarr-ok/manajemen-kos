@@ -22,15 +22,21 @@ class RentIncreaseWhatIf
         if ($segment !== 'semua' && !$scopedRooms) $scopedRooms = array_values(array_filter($roomRows, fn ($room) => ($room['status'] ?? 'Aktif') === 'Aktif'));
         $scopedRoomIds = array_fill_keys(array_map(fn ($room) => (string) ($room['id_kamar'] ?? ''), $scopedRooms), true);
         $rooms = count($scopedRooms);
-        $latestMonth = $base['monthly'] ? end($base['monthly'])['month'] : now('Asia/Jakarta')->format('Y-m');
+        // Use today's occupants for the projection. Past contracts only inform the historical averages.
         $activeContracts = [];
+        $today = CarbonImmutable::today('Asia/Jakarta')->toDateString();
         foreach ($records['Kontrak_Penghuni'] ?? [] as $row) {
             $contract = $row['data'] ?? $row;
             $roomId = (string) ($contract['id_kamar'] ?? '');
-            if (!isset($scopedRoomIds[$roomId]) || ($contract['tgl_mulai'] ?? '9999') > CarbonImmutable::parse($latestMonth.'-01')->endOfMonth()->format('Y-m-d') || ($contract['tgl_selesai'] ?? '0000') < $latestMonth.'-01') continue;
-            if (!isset($activeContracts[$roomId]) || ($contract['tgl_mulai'] ?? '') > ($activeContracts[$roomId]['tgl_mulai'] ?? '')) $activeContracts[$roomId] = $contract;
+            $active = $contract['aktif'] ?? (($contract['tgl_mulai'] ?? '9999') <= $today
+                && ($contract['tgl_selesai'] ?? '0000') >= $today);
+            if (!isset($scopedRoomIds[$roomId]) || !$active) continue;
+            if (!isset($activeContracts[$roomId]) || $contract['tgl_mulai'] > $activeContracts[$roomId]['tgl_mulai']) {
+                $activeContracts[$roomId] = $contract;
+            }
         }
-        $occupied = $activeContracts ? (float) count($activeContracts) : min((float) $rooms, (float) $base['average_occupied'] * ($base['room_count'] ? $rooms / $base['room_count'] : 0));
+        $records['Kontrak_Penghuni'] = $activeContracts;
+        $occupied = (float) count($activeContracts);
         $activeRents = array_map(fn ($contract) => (int) ($contract['tarif_per_bulan'] ?? 0), array_values($activeContracts));
         $averageRent = $activeRents ? array_sum($activeRents) / count($activeRents) : (float) $base['average_rent'];
         $increaseAmount = $increaseType === 'nominal' ? $increaseValue : ($averageRent * $increaseValue / 100);
@@ -114,7 +120,6 @@ class RentIncreaseWhatIf
             'projection' => $projection, 'sensitivity' => $sensitivity, 'sensitivity_matrix'=>$sensitivityMatrix, 'affected_tenants' => $affected,
             'safe_extra_vacancy' => $safeVacancy, 'payback_month' => $paybackMonth,
             'response_delta' => $response, 'assumptions' => [
-                'source' => 'Data KosKita untuk kamar, kontrak, dan biaya; tabel respons diberi label asumsi',
                 'model' => 'Nilai harapan deterministik, bukan simulasi acak', 'increase_type' => $increaseType,
                 'increase_value' => $increaseValue, 'increase_percent' => $increasePercent, 'increase_amount_average' => (int) round($increaseAmount),
                 'application_mode' => $mode, 'effective_month' => $effective->format('Y-m'), 'horizon_months' => $months,
@@ -182,7 +187,9 @@ class RentIncreaseWhatIf
             $data = $row['data'] ?? $row;
             $start = (string) ($data['tgl_mulai'] ?? '');
             $end = (string) ($data['tgl_selesai'] ?? '');
-            if (!$start || !$end || $end < $effective->format('Y-m-d')) continue;
+            if (!$start || !$end) continue;
+            if ($input['application_mode'] === 'renewal' && ($end < $effective->toDateString()
+                || $end >= $effective->addMonths((int) $input['horizon'])->toDateString())) continue;
             $room = $rooms[(string) ($data['id_kamar'] ?? '')] ?? [];
             $roomId = (string) ($data['id_kamar'] ?? '');
             if (!isset($scopedRoomIds[$roomId])) continue;
@@ -195,7 +202,7 @@ class RentIncreaseWhatIf
                 : $current * (1 + $increase);
             $affected[] = ['tenant_id' => $data['nama_penghuni'] ?? $data['id_penghuni'] ?? '—', 'room_id' => $room['nama'] ?? $room['name'] ?? $roomId, 'rent' => $current,
                 'new_rent' => (int) $this->roundRent($newRent, (int) ($input['rounding'] ?? 0)),
-                'contract_ends' => $end, 'effective_month' => $applyMonth];
+                'contract_ends' => $end === '9999-12-31' ? 'Belum ditentukan' : $end, 'effective_month' => $applyMonth];
         }
         return $affected;
     }

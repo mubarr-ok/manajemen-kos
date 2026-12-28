@@ -94,10 +94,10 @@
         <div class="panel-heading">
             <div>
                 <h2 id="cost-profile-title">Rincian biaya bulanan</h2>
-                <p>Data ini dipakai untuk menghitung biaya tetap dan biaya tiap kamar terisi. Perubahan disimpan sebagai versi baru dan tidak mengubah hasil simulasi sebelumnya.</p>
+                <p>Profil biaya manual berlaku mulai tanggal yang dipilih. Sebelum itu, KosKita memakai asumsi biaya Excel jika tersedia. Perhitungan memakai jumlah kamar terisi di KosKita.</p>
             </div>
             @if($profile)
-                <span class="assumption-label">Versi {{ $profile->version }} · {{ \Carbon\Carbon::parse($profile->effective_at)->translatedFormat('d M Y') }}</span>
+                <span class="assumption-label">{{ $data['cost_source'] }} · {{ \Carbon\Carbon::parse($profile->effective_at)->translatedFormat('d M Y') }}</span>
             @endif
         </div>
 

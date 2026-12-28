@@ -113,7 +113,7 @@ class ImportDataset
         $warnings = [];
         $months = count($records['Biaya_Tetap'] ?? []);
         if ($months < 12) $warnings[] = 'Riwayat kurang dari 12 bulan; parameter bawaan dipakai untuk estimasi perilaku.';
-        if ($source === 'whatif') $warnings[] = 'Workbook berisi data operasional sintetis dan listing pasar. Data operasional KosKita tetap menjadi sumber utama; workbook hanya memberi asumsi dan pembanding.';
+        if ($source === 'whatif') $warnings[] = 'Kamar dan kontrak memakai data KosKita. Excel menyediakan asumsi biaya, respons penghuni, dan harga pembanding.';
         if ($dryRun) return ['dataset_id'=>null,'row_count'=>array_sum(array_map('count',$records)),'unchanged'=>false,'warnings'=>$warnings,'sha256'=>$hash];
         $old = DB::table('sim_datasets')->where('source',$source)->where('sha256', $hash)->first();
         if ($old && !$fresh) return ['dataset_id' => $old->id, 'row_count' => $old->row_count, 'unchanged' => true, 'warnings' => json_decode($old->warnings ?: '[]', true)];

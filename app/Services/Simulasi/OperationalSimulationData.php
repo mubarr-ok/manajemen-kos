@@ -5,120 +5,183 @@ namespace App\Services\Simulasi;
 use App\Models\Room;
 use App\Models\Tenant;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class OperationalSimulationData
 {
-    /** Returns the latest imported simulation workbook without touching operational records. */
-    public function latestWhatIfDataset(): ?array
+    public function records(): array
     {
-        $dataset = DB::table('sim_datasets')->where('source', 'whatif')->orderByDesc('imported_at')->first();
-        if (!$dataset) return null;
+        $today = CarbonImmutable::today('Asia/Jakarta');
+        $rooms = Room::orderBy('id')->get()->keyBy('id');
+        $roomRows = $rooms->values()->map(fn ($room) => ['row_number' => $room->id, 'data' => [
+            'id_kamar' => (string) $room->id, 'nama' => $room->name, 'tipe' => $room->ac_type ?? '',
+            'kamar_mandi' => $room->bathroom ?? '', 'ukuran_m2' => $room->size_m2 ?? 0,
+            'lantai' => $room->floor ?? 0, 'tarif_normal_per_bulan' => $room->price, 'status' => 'Aktif',
+        ]])->all();
+        $contracts = $this->contracts($rooms, $today);
+        $profile = $this->costProfile($today);
+        [$fixed, $variable] = $this->monthlyCosts($contracts, $profile, $today);
 
-        $records = [];
-        foreach (DB::table('sim_records')->where('sim_dataset_id', $dataset->id)->orderBy('sheet')->orderBy('row_number')->get() as $row) {
-            $records[$row->sheet][] = ['row_number' => $row->row_number, 'data' => (array) json_decode($row->data, true)];
-        }
-        $hasCosts = !empty($records['Biaya_Tetap']) && !empty($records['Biaya_Variabel']);
-        $latestCostMonth = collect($records['Biaya_Tetap'] ?? [])->map(fn ($row) => (string) ($row['data']['Bulan'] ?? ''))->max();
-        $profile = $hasCosts ? (object) ['version' => 'Excel', 'effective_at' => $latestCostMonth ?: now('Asia/Jakarta')->toDateString()] : null;
+        $competitor = $this->latestDataset('Kompetitor_3km', ['kompetitor', 'whatif', 'riil']);
+        $parameters = $this->latestDataset('Param_Skenario', ['parameter', 'whatif', 'riil']);
 
         return [
-            'dataset' => $dataset,
-            'records' => $records,
+            'records' => [
+                'Kamar' => $roomRows, 'Kontrak_Penghuni' => $contracts,
+                'Biaya_Tetap' => $fixed, 'Biaya_Variabel' => $variable,
+                'Kompetitor_3km' => $this->sheet($competitor, 'Kompetitor_3km'),
+                'Param_Skenario' => $this->sheet($parameters, 'Param_Skenario'),
+            ],
             'profile' => $profile,
-            'history_months' => count($records['Biaya_Tetap'] ?? []),
-            'competitor_snapshot' => !empty($records['Kompetitor_3km']) ? $dataset : null,
-            'parameter_snapshot' => !empty($records['Param_Skenario']) ? $dataset : null,
-            'warnings' => json_decode($dataset->warnings ?: '[]', true) ?: [],
+            'cost_source' => match ($profile?->source) {
+                'input_manual' => 'Profil biaya manual',
+                'whatif', 'impor_excel' => 'Asumsi biaya Excel',
+                default => 'Biaya belum diisi',
+            },
+            'competitor_snapshot' => $competitor, 'parameter_snapshot' => $parameters,
+            'history_months' => $contracts ? count($fixed) : 0,
         ];
     }
 
-    public function records(): array
+    private function contracts(Collection $rooms, CarbonImmutable $today): array
     {
-        $rooms = Room::query()->orderBy('id')->get();
-        $tenants = Tenant::where('source', '!=', 'sintetis')->with('room')->orderBy('started_at')->get();
-        $tenantNames = $tenants->keyBy('id')->map(fn ($tenant) => $tenant->name);
-        $contracts = DB::table('tenant_contracts')->where('source', '!=', 'sintetis')->orderBy('started_at')->get();
-        $now = CarbonImmutable::now('Asia/Jakarta')->startOfMonth();
-        $first = $tenants->min('started_at');
-        $start = $first ? CarbonImmutable::parse($first)->startOfMonth() : $now;
-        if ($start->lt($now->subMonths(23))) $start = $now->subMonths(23);
+        $tenants = Tenant::operationalSource()->orderBy('started_at')->get()->keyBy('id');
+        // Older Excel imports also wrote anonymous contracts into tenant_contracts.
+        $history = DB::table('tenant_contracts')->where('source', 'aplikasi')
+            ->whereIn('tenant_id', $tenants->keys())->orderBy('started_at')->orderBy('id')
+            ->get()->groupBy('tenant_id');
 
-        $roomRows = $rooms->map(fn ($room) => ['row_number'=>$room->id, 'data'=>[
-            'id_kamar'=>(string)$room->id, 'nama'=>$room->name, 'tipe'=>$room->ac_type ?? '', 'kamar_mandi'=>$room->bathroom ?? '',
-            'ukuran_m2'=>$room->size_m2 ?? 0, 'lantai'=>$room->floor ?? 0,
-            'tarif_normal_per_bulan'=>(int)$room->price, 'status'=>'Aktif',
-        ]])->all();
-
-        $contractRows = [];
-        $coveredTenants=[];
-        if ($contracts->isNotEmpty()) {
-            foreach ($contracts as $contract) {
-                if(!$contract->room_id)continue;
-                if ($contract->tenant_id !== null) $coveredTenants[$contract->tenant_id]=true;
-                $contractRows[] = ['row_number'=>$contract->id,'data'=>[
-                    'id_kontrak'=>(string)$contract->id,'id_kamar'=>(string)$contract->room_id,
-                    'id_penghuni'=>(string)($contract->tenant_id ?? $contract->tenant_code ?? $contract->imported_code),'nama_penghuni'=>$tenantNames[$contract->tenant_id] ?? ($contract->tenant_code ?? $contract->imported_code),'tgl_mulai'=>$contract->started_at,
-                    'tgl_selesai'=>$contract->ends_at ?? '9999-12-31','durasi_bln'=>$contract->duration_months ?? 12,
-                    'tarif_per_bulan'=>(int)$contract->monthly_rent,'keputusan'=>$contract->decision,
-                    'jenis_kontrak'=>$contract->kind,'tipe_kamar'=>$rooms->firstWhere('id',(int)$contract->room_id)?->ac_type ?? '',
+        $rows = [];
+        foreach ($tenants as $tenant) {
+            $started = $tenant->started_at->toDateString();
+            $entries = $history->get($tenant->id, collect())->keyBy('started_at');
+            // A tenant without a contract record still represents an operational stay.
+            if (!$entries->has($started)) {
+                $entries->put($started, null);
+            }
+            foreach ($entries as $start => $entry) {
+                $current = $start === $started;
+                $room = $rooms->get($current ? $tenant->room_id : $entry->room_id);
+                if (!$room || $start > $today->toDateString()) {
+                    continue;
+                }
+                $end = $entry?->ends_at ?? ($current ? $tenant->contract_ends_at?->toDateString() : null);
+                if ($tenant->moved_out_at) {
+                    $end = min($end ?? '9999-12-31', $tenant->moved_out_at->toDateString());
+                }
+                $duration = $entry?->duration_months ?? ($current ? $tenant->contract_duration_months : null);
+                if (!$duration && $end) {
+                    $duration = max(1, (int) CarbonImmutable::parse($start)->diffInMonths(CarbonImmutable::parse($end)->addDay()));
+                }
+                $rows[] = ['row_number' => count($rows) + 1, 'data' => [
+                    'id_kontrak' => (string) ($entry?->id ?? 'tenant-'.$tenant->id),
+                    'id_penghuni' => (string) $tenant->id, 'nama_penghuni' => $tenant->name,
+                    'id_kamar' => (string) $room->id, 'tipe_kamar' => $room->ac_type,
+                    'tgl_mulai' => $start, 'tgl_selesai' => $end ?? '9999-12-31',
+                    'durasi_bln' => $duration,
+                    'tarif_per_bulan' => (int) ($entry?->monthly_rent ?? $tenant->monthly_rent ?? $room->price),
+                    'keputusan' => $entry?->decision ?? $tenant->renewal_decision ?? 'Belum diputuskan',
+                    'jenis_kontrak' => $entry?->kind ?? 'Baru',
+                    'aktif' => $current && !$tenant->moved_out_at,
                 ]];
             }
         }
-        foreach ($tenants as $tenant) {
-                if(isset($coveredTenants[$tenant->id]))continue;
-                $end = $tenant->contract_ends_at?->format('Y-m-d') ?? $tenant->moved_out_at?->format('Y-m-d') ?? '9999-12-31';
-                $duration = $tenant->contract_duration_months;
-                if (!$duration && $tenant->contract_ends_at) $duration = max(1, (int)CarbonImmutable::parse($tenant->started_at)->diffInMonths($tenant->contract_ends_at));
-                $contractRows[] = ['row_number'=>$tenant->id,'data'=>[
-                    'id_kontrak'=>(string)$tenant->id,'id_kamar'=>(string)$tenant->room_id,'id_penghuni'=>(string)$tenant->id,'nama_penghuni'=>$tenant->name,
-                    'tgl_mulai'=>$tenant->started_at->format('Y-m-d'),'tgl_selesai'=>$end,'durasi_bln'=>$duration ?? 12,
-                    'tarif_per_bulan'=>(int)($tenant->monthly_rent ?? $tenant->room?->price ?? 0),
-                    'keputusan'=>$tenant->renewal_decision ?? 'Belum diputuskan','jenis_kontrak'=>'Baru',
-                    'tipe_kamar'=>$tenant->room?->ac_type ?? '',
-                ]];
+
+        return $rows;
+    }
+
+    private function latestDataset(string $sheet, array $sources): ?object
+    {
+        return DB::table('sim_datasets')->whereIn('source', $sources)
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('sim_records')
+                ->whereColumn('sim_records.sim_dataset_id', 'sim_datasets.id')->where('sheet', $sheet))
+            ->orderByDesc('imported_at')->orderByDesc('id')->first();
+    }
+
+    private function sheet(?object $dataset, string $sheet): array
+    {
+        if (!$dataset) {
+            return [];
         }
 
-        $profile = DB::table('sim_cost_profiles')->whereDate('effective_at','<=',$now->toDateString())->orderByDesc('version')->first();
-        $competitorDataset = DB::table('sim_datasets')->whereIn('source', ['kompetitor', 'whatif', 'riil'])
-            ->whereExists(fn ($query) => $query->selectRaw('1')->from('sim_records')->whereColumn('sim_records.sim_dataset_id', 'sim_datasets.id')->where('sheet', 'Kompetitor_3km'))
-            ->orderByDesc('imported_at')->first();
-        $competitors = $competitorDataset
-            ? DB::table('sim_records')->where('sim_dataset_id', $competitorDataset->id)->where('sheet', 'Kompetitor_3km')->orderBy('row_number')->get()->map(fn ($row) => ['row_number' => $row->row_number, 'data' => (array) json_decode($row->data, true)])->all()
-            : [];
-        $parameterDataset = DB::table('sim_datasets')->whereIn('source', ['parameter', 'whatif', 'riil'])
-            ->whereExists(fn ($query) => $query->selectRaw('1')->from('sim_records')->whereColumn('sim_records.sim_dataset_id', 'sim_datasets.id')->where('sheet', 'Param_Skenario'))
-            ->orderByDesc('imported_at')->first();
-        $scenarioParameters = $parameterDataset
-            ? DB::table('sim_records')->where('sim_dataset_id', $parameterDataset->id)->where('sheet', 'Param_Skenario')->orderBy('row_number')->get()->map(fn ($row) => ['row_number' => $row->row_number, 'data' => (array) json_decode($row->data, true)])->all()
-            : [];
-        $fixed = $profile ? (array)json_decode($profile->fixed_costs, true) : [];
-        $variable = $profile ? (array)json_decode($profile->variable_costs, true) : [];
+        return DB::table('sim_records')->where('sim_dataset_id', $dataset->id)->where('sheet', $sheet)
+            ->orderBy('row_number')->get()->map(fn ($row) => [
+                'row_number' => $row->row_number, 'data' => json_decode($row->data, true),
+            ])->all();
+    }
+
+    private function costProfile(CarbonImmutable $today): ?object
+    {
+        $profiles = DB::table('sim_cost_profiles')->whereDate('effective_at', '<=', $today->toDateString())
+            ->orderByDesc('version');
+        $manual = (clone $profiles)->where('source', 'input_manual')->first();
+        if ($manual) {
+            return $manual;
+        }
+
+        $dataset = $this->latestDataset('Biaya_Tetap', ['whatif']);
+        $fixed = collect($this->sheet($dataset, 'Biaya_Tetap'))->pluck('data')->keyBy('Bulan')->sortKeysDesc();
+        $variable = collect($this->sheet($dataset, 'Biaya_Variabel'))->pluck('data')->keyBy('Bulan');
+        foreach ($fixed as $date => $f) {
+            $v = $variable->get($date);
+            if (!$v || $date > $today->toDateString()) {
+                continue;
+            }
+            return (object) [
+                'id' => null, 'source' => 'whatif', 'filename' => $dataset->filename,
+                'version' => 'Excel', 'effective_at' => $date,
+                'fixed_costs' => json_encode([
+                    'gaji_penjaga' => $f['Gaji penjaga'], 'wifi' => $f['Wi-Fi'],
+                    'sampah_keamanan' => $f['Sampah & keamanan'], 'listrik_umum' => $f['Listrik area umum'],
+                    'cadangan_perawatan' => $f['Cadangan PBB & perawatan'],
+                ]),
+                'variable_costs' => json_encode([
+                    'listrik_ac' => $v['Listrik / kamar AC'], 'listrik_nonac' => $v['Listrik / kamar Non-AC'],
+                    'air' => $v['Air / kamar'], 'laundry' => $v['Laundry sprei / kamar'],
+                    'kebersihan' => $v['Kebersihan / kamar'],
+                ]),
+            ];
+        }
+
+        return $profiles->where('source', 'impor_excel')->first();
+    }
+
+    private function monthlyCosts(array $contracts, ?object $profile, CarbonImmutable $today): array
+    {
+        $fixed = $profile ? json_decode($profile->fixed_costs, true) : [];
+        $variable = $profile ? array_map('intval', json_decode($profile->variable_costs, true)) : [];
         $monthlyFixed = array_sum(array_map('intval', $fixed));
-        $monthly = [];
+        $shared = ($variable['air'] ?? 0) + ($variable['laundry'] ?? 0) + ($variable['kebersihan'] ?? 0);
+        $now = $today->startOfMonth();
+        $first = collect($contracts)->min('data.tgl_mulai');
+        $start = $first ? CarbonImmutable::parse($first, 'Asia/Jakarta')->startOfMonth()->max($now->subMonths(23)) : $now;
+        $fixedRows = $variableRows = [];
         for ($month = $start; $month <= $now; $month = $month->addMonth()) {
-            $occupied = $nonAc = $ac = 0;
-            foreach ($contractRows as $row) {
+            $label = $month->toDateString();
+            $end = $month->endOfMonth()->toDateString();
+            $occupied = [];
+            foreach ($contracts as $row) {
                 $contract = $row['data'];
-                if ($contract['tgl_mulai'] <= $month->endOfMonth()->format('Y-m-d') && $contract['tgl_selesai'] >= $month->startOfMonth()->format('Y-m-d')) {
-                    $occupied++;
-                    if (($contract['tipe_kamar'] ?? '') === 'AC') $ac++; else $nonAc++;
+                if ($contract['tgl_mulai'] <= $end && $contract['tgl_selesai'] >= $label) {
+                    $occupied[$contract['id_kamar']] = $contract['tipe_kamar'];
                 }
             }
-            $variableCost = $ac * ((int)($variable['listrik_ac'] ?? 0) + (int)($variable['air'] ?? 0) + (int)($variable['laundry'] ?? 0) + (int)($variable['kebersihan'] ?? 0))
-                + $nonAc * ((int)($variable['listrik_nonac'] ?? 0) + (int)($variable['air'] ?? 0) + (int)($variable['laundry'] ?? 0) + (int)($variable['kebersihan'] ?? 0));
-            $label = $month->format('Y-m-d');
-            $monthly[] = ['row_number'=>count($monthly)+2,'data'=>['Bulan'=>$label,'Total biaya tetap'=>$monthlyFixed,'Gaji penjaga'=>(int)($fixed['gaji_penjaga']??0),'Wi-Fi'=>(int)($fixed['wifi']??0),'Sampah & keamanan'=>(int)($fixed['sampah_keamanan']??0),'Listrik area umum'=>(int)($fixed['listrik_umum']??0),'Cadangan PBB & perawatan'=>(int)($fixed['cadangan_perawatan']??0)]];
-            $monthlyVariable[] = ['row_number'=>count($monthlyVariable ?? [])+2,'data'=>['Bulan'=>$label,'Terisi AC'=>$ac,'Terisi Non-AC'=>$nonAc,'Total biaya variabel'=>$variableCost]];
+            $ac = count(array_filter($occupied, fn ($type) => $type === 'AC'));
+            $nonAc = count($occupied) - $ac;
+            $total = $ac * ($variable['listrik_ac'] ?? 0) + $nonAc * ($variable['listrik_nonac'] ?? 0)
+                + count($occupied) * $shared;
+            $fixedRows[] = ['row_number' => count($fixedRows) + 2, 'data' => [
+                'Bulan' => $label, 'Total biaya tetap' => $monthlyFixed,
+                'Gaji penjaga' => $fixed['gaji_penjaga'] ?? 0, 'Wi-Fi' => $fixed['wifi'] ?? 0,
+                'Sampah & keamanan' => $fixed['sampah_keamanan'] ?? 0, 'Listrik area umum' => $fixed['listrik_umum'] ?? 0,
+                'Cadangan PBB & perawatan' => $fixed['cadangan_perawatan'] ?? 0,
+            ]];
+            $variableRows[] = ['row_number' => count($variableRows) + 2, 'data' => [
+                'Bulan' => $label, 'Terisi AC' => $ac, 'Terisi Non-AC' => $nonAc, 'Total biaya variabel' => $total,
+            ]];
         }
 
-        $warnings = [];
-        if (!$rooms->count()) $warnings[] = 'Tambahkan kamar agar simulasi dapat menghitung kapasitas kos.';
-        if ($rooms->contains(fn ($room) => !$room->ac_type || !$room->bathroom)) $warnings[] = 'Lengkapi tipe AC dan kamar mandi pada data kamar.';
-        if (!$profile) $warnings[] = 'Profil biaya belum diisi; laba dan titik impas belum dapat dipercaya.';
-        if ($contracts->isEmpty() && $tenants->count()) $warnings[] = 'Data awal kontrak penghuni masih terbatas; keputusan perpanjangan historis belum tercatat.';
-
-        return ['records'=>['Kamar'=>$roomRows,'Kontrak_Penghuni'=>$contractRows,'Biaya_Tetap'=>$monthly,'Biaya_Variabel'=>$monthlyVariable ?? [],'Kompetitor_3km'=>$competitors,'Param_Skenario'=>$scenarioParameters], 'warnings'=>$warnings, 'profile'=>$profile, 'competitor_snapshot'=>$competitorDataset, 'parameter_snapshot'=>$parameterDataset, 'history_months'=>count($monthly)];
+        return [$fixedRows, $variableRows];
     }
 }

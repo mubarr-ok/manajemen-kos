@@ -2,46 +2,177 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use App\Models\Room;
+use App\Models\Tenant;
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
 
 class SimulationRoutesTest extends TestCase
 {
+    use RefreshDatabase;
+
+    private const SCENARIO = [
+        'scenario' => 'increase', 'period' => 12, 'increase_type' => 'percent', 'increase' => 10,
+        'effective_month' => '2026-12', 'application_mode' => 'direct', 'horizon' => 12,
+        'vacancy_months' => 1, 'rounding' => 0, 'include_new_tenant_impact' => '1',
+        'response' => 'basis', 'segment' => 'semua',
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->travelTo(now()->setDateTime(2026, 12, 15, 12, 0, 0));
+    }
+
+    private function owner(): void
+    {
+        $this->actingAs(User::create(['name' => 'Pemilik', 'email' => 'owner@example.test', 'password' => 'secret']));
+    }
+
+    private function dataset(string $source, array $sheets): void
+    {
+        $id = DB::table('sim_datasets')->insertGetId([
+            'source' => $source, 'filename' => $source.'.xlsx', 'sha256' => hash('sha256', $source),
+            'imported_at' => now(),
+        ]);
+        foreach ($sheets as $sheet => $data) {
+            DB::table('sim_records')->insert([
+                'sim_dataset_id' => $id, 'sheet' => $sheet, 'row_number' => 1, 'data' => json_encode($data),
+            ]);
+        }
+    }
+
+    private function workbook(): void
+    {
+        $this->dataset('whatif', [
+            'Kamar' => ['id_kamar' => 'K99', 'tipe' => 'AC'],
+            'Kontrak_Penghuni' => ['id_kamar' => 'K99', 'id_penghuni' => 'P099',
+                'tgl_mulai' => '2026-01-01', 'tgl_selesai' => '2026-12-31', 'tarif_per_bulan' => 9999999],
+            'Biaya_Tetap' => ['Bulan' => '2026-11-01', 'Gaji penjaga' => 500000, 'Wi-Fi' => 100000,
+                'Sampah & keamanan' => 0, 'Listrik area umum' => 0, 'Cadangan PBB & perawatan' => 0],
+            'Biaya_Variabel' => ['Bulan' => '2026-11-01', 'Listrik / kamar AC' => 80000,
+                'Listrik / kamar Non-AC' => 30000, 'Air / kamar' => 10000, 'Laundry sprei / kamar' => 0,
+                'Kebersihan / kamar' => 0, 'Total biaya variabel' => 9999999, 'Terisi AC' => 99],
+            'Kompetitor_3km' => ['harga_bulanan' => 1400000],
+            'Param_Skenario' => ['cells' => [0.1, 0, -0.1, -0.2, 0, -0.1, -0.2]],
+        ]);
+    }
+
     public function test_simulation_page_requires_owner_login(): void
     {
         $this->get('/simulasi')->assertRedirect('/masuk');
     }
 
-    public function test_owner_can_open_and_submit_a_valid_stress_scenario(): void
+    public function test_workbook_only_supplies_costs_responses_and_market_prices(): void
     {
-        Schema::create('users',function(Blueprint $table){$table->id();$table->string('name');$table->string('email');$table->string('password');$table->rememberToken();$table->timestamps();});
-        Schema::create('rooms',function(Blueprint $table){$table->id();$table->string('name');$table->unsignedBigInteger('price');$table->string('ac_type')->nullable();$table->string('bathroom')->nullable();$table->decimal('size_m2',7,2)->nullable();$table->unsignedSmallInteger('floor')->nullable();$table->text('description')->nullable();$table->timestamps();});
-        Schema::create('tenants',function(Blueprint $table){$table->id();$table->unsignedBigInteger('room_id')->nullable();$table->string('room_name')->nullable();$table->string('name');$table->string('phone');$table->string('email')->nullable();$table->date('started_at');$table->date('moved_out_at')->nullable();$table->date('contract_ends_at')->nullable();$table->unsignedTinyInteger('due_day')->default(5);$table->unsignedBigInteger('monthly_rent')->nullable();$table->unsignedSmallInteger('contract_duration_months')->nullable();$table->string('renewal_decision')->nullable();$table->timestamps();});
-        Schema::create('tenant_contracts',function(Blueprint $table){$table->id();$table->unsignedBigInteger('tenant_id');$table->unsignedBigInteger('room_id');$table->date('started_at');$table->date('ends_at')->nullable();$table->unsignedSmallInteger('duration_months')->nullable();$table->unsignedBigInteger('monthly_rent');$table->string('decision');$table->string('kind');$table->string('source');$table->timestamps();});
-        Schema::create('sim_cost_profiles',function(Blueprint $table){$table->id();$table->unsignedInteger('version');$table->json('fixed_costs');$table->json('variable_costs');$table->date('effective_at');$table->string('source');$table->timestamps();});
-        Schema::create('sim_scenarios',function(Blueprint $table){$table->id();$table->unsignedBigInteger('sim_dataset_id')->nullable();$table->unsignedBigInteger('sim_cost_profile_id')->nullable();$table->unsignedBigInteger('user_id')->nullable();$table->string('name');$table->string('type');$table->json('parameters');$table->json('results');$table->timestamps();});
-        $owner=User::create(['name'=>'Pemilik','email'=>'owner@example.test','password'=>'secret']);
-        $room=DB::table('rooms')->insertGetId(['name'=>'Kamar 01','price'=>1000000,'ac_type'=>'AC','bathroom'=>'Dalam','created_at'=>now(),'updated_at'=>now()]);
-        $this->actingAs($owner)->get('/simulasi')->assertOk()->assertSee('Stress test')->assertSee('Data operasional KosKita');
-        $this->actingAs($owner)->post('/simulasi/hitung',['scenario'=>'stress','period'=>12,'occupancy_drop'=>10,'fixed_increase'=>5,'variable_increase'=>10])->assertOk()->assertSee('Hasil simulasi');
-        $this->actingAs($owner)->post('/simulasi/hitung',['scenario'=>'invalid','period'=>48])->assertSessionHasErrors(['scenario','period']);
-        $tenant=DB::table('tenants')->insertGetId(['room_id'=>$room,'room_name'=>'Kamar 01','name'=>'Penyewa uji','phone'=>'08120000001','started_at'=>'2026-01-01','monthly_rent'=>1000000,'created_at'=>now(),'updated_at'=>now()]);
-        DB::table('tenant_contracts')->insert(['tenant_id'=>$tenant,'room_id'=>$room,'started_at'=>'2026-01-01','ends_at'=>'2026-12-31','duration_months'=>12,'monthly_rent'=>1000000,'decision'=>'Belum diputuskan','kind'=>'Baru','source'=>'aplikasi','created_at'=>now(),'updated_at'=>now()]);
-        $renovation=['scenario'=>'renovation','period'=>12,'room_id'=>(string)$room,'package'=>'kosmetik','discount_rate'=>8,'seed'=>41,'cost_min'=>500000,'cost_mode'=>750000,'cost_max'=>1000000,'vacancy_min'=>2,'vacancy_mode'=>5,'vacancy_max'=>10,'premium_min'=>1,'premium_mode'=>3,'premium_max'=>5];
-        $this->actingAs($owner)->post('/simulasi/hitung',$renovation)->assertOk()->assertSee('Hasil simulasi');
-        $renovation['cost_mode']=400000;
-        $this->actingAs($owner)->post('/simulasi/hitung',$renovation)->assertSessionHasErrors('cost_mode');
-        $this->actingAs($owner)->get('/simulasi/data')->assertOk()->assertSee('Kesiapan data simulasi');
-        $this->actingAs($owner)->post('/simulasi/profil-biaya',['gaji_penjaga'=>100000,'wifi'=>100000,'sampah_keamanan'=>10000,'listrik_umum'=>25000,'cadangan_perawatan'=>50000,'listrik_ac'=>100000,'listrik_nonac'=>50000,'air'=>30000,'laundry'=>20000,'kebersihan'=>10000,'effective_at'=>'2026-12-01'])->assertRedirect();
-        $this->actingAs($owner)->post('/simulasi/simpan',['name'=>'Uji stres','scenario'=>'stress','period'=>12,'occupancy_drop'=>10,'fixed_increase'=>0,'variable_increase'=>0])->assertRedirect();
-        $scenarioId=DB::table('sim_scenarios')->value('id');
-        $this->assertSame(1,DB::table('sim_cost_profiles')->count());
-        $this->assertNotNull(DB::table('sim_scenarios')->where('id',$scenarioId)->value('sim_cost_profile_id'));
-        $this->actingAs($owner)->get('/simulasi?saved_scenario='.$scenarioId)->assertOk()->assertSee('Uji stres')->assertSee('Keyakinan');
-        $this->actingAs($owner)->get('/simulasi/'.$scenarioId.'/ekspor')->assertOk()->assertHeader('content-type','text/csv; charset=UTF-8');
-        $this->actingAs($owner)->get('/simulasi/'.$scenarioId.'/ekspor/xlsx')->assertOk()->assertHeader('content-type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->owner();
+        $this->workbook();
+        $room = Room::create(['name' => 'A1', 'price' => 1100000, 'ac_type' => 'AC']);
+        $empty = Room::create(['name' => 'B1', 'price' => 800000, 'ac_type' => 'Non-AC']);
+        $sample = Tenant::create(['name' => 'Contoh', 'phone' => '123', 'room_id' => $empty->id,
+            'started_at' => '2026-01-01', 'source' => 'sintetis']);
+        foreach (['sintetis', 'impor_excel', 'aplikasi'] as $source) {
+            DB::table('tenant_contracts')->insert([
+                'tenant_id' => $source === 'impor_excel' ? null : $sample->id, 'room_id' => $empty->id,
+                'started_at' => '2026-01-01', 'ends_at' => '2026-12-31', 'monthly_rent' => 9000000, 'source' => $source,
+            ]);
+        }
+        $this->get('/simulasi')->assertOk()->assertViewHas('baseline', fn ($base) => $base['room_count'] === 2 && !$base['average_occupied']);
+        $this->post('/penghuni', [
+            'name' => 'Penyewa uji', 'phone' => '08123', 'room_id' => $room->id, 'started_at' => '2026-09-01',
+            'contract_ends_at' => '2027-08-31', 'contract_duration_months' => 12, 'monthly_rent' => 1000000, 'due_day' => 5,
+        ])->assertSessionHasNoErrors();
+        $page = $this->get('/simulasi')->assertOk()->assertSee('Penyewa uji')->assertDontSee('P099')
+            ->assertSee('Asumsi biaya Excel')->assertSee('1.400.000');
+        $base = $page->viewData('baseline');
+        $this->assertSame(4, $base['months']);
+        $this->assertEquals(1000000, $base['average_rent']);
+        $this->assertEquals(600000, $base['fixed_cost']);
+        $this->assertEquals(90000, $base['variable_cost_per_occupied']);
+        $this->assertEquals([12], $base['contract_durations']);
+        $this->assertEquals(-0.1, $page->viewData('result')['response_delta']['renewal']);
+        $this->get('/simulasi/data')->assertOk()->assertSee('1 dari 1 catatan kontrak')->assertSee('Asumsi biaya Excel');
+
+        $this->dataset('kompetitor', ['Kompetitor_3km' => ['harga_bulanan' => 1750000]]);
+        $this->get('/simulasi')->assertOk()->assertSee('1.750.000')->assertDontSee('1.400.000');
+        $this->post('/simulasi/hitung', self::SCENARIO)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/simulasi/simpan', ['name' => 'Tarif baru'] + self::SCENARIO)->assertRedirect()->assertSessionHasNoErrors();
+        $plan = DB::table('sim_scenarios')->sole();
+        $result = json_decode($plan->results, true);
+        $this->assertNull($plan->sim_cost_profile_id);
+        $this->assertSame(1000000, $result['projection'][0]['base_revenue']);
+        $this->assertSame('kompetitor.xlsx', $result['assumptions']['competitor_file']);
+        $this->assertSame('whatif.xlsx', $result['assumptions']['cost_file']);
+        $this->get('/simulasi?saved_scenario='.$plan->id)->assertOk()->assertSee('Tarif baru');
+        $this->get('/simulasi/'.$plan->id.'/ekspor')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $this->get('/simulasi/'.$plan->id.'/ekspor/xlsx')->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    }
+
+    public function test_today_manual_profile_overrides_excel_and_future_profile_waits(): void
+    {
+        $this->owner();
+        $this->workbook();
+        $values = ['gaji_penjaga' => 100000, 'wifi' => 100000, 'sampah_keamanan' => 10000,
+            'listrik_umum' => 25000, 'cadangan_perawatan' => 50000, 'listrik_ac' => 100000,
+            'listrik_nonac' => 50000, 'air' => 30000, 'laundry' => 20000, 'kebersihan' => 10000];
+        foreach (['2026-12-15', '2026-12-16'] as $date) {
+            $this->post('/simulasi/profil-biaya', ['effective_at' => $date] + $values)->assertRedirect()->assertSessionHasNoErrors();
+        }
+        $page = $this->get('/simulasi')->assertOk()->assertSee('Profil biaya manual');
+        $this->assertEquals(285000, $page->viewData('baseline')['fixed_cost']);
+        $this->post('/simulasi/simpan', ['name' => 'Profil uji'] + self::SCENARIO)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertEquals(DB::table('sim_cost_profiles')->where('version', 1)->value('id'), DB::table('sim_scenarios')->value('sim_cost_profile_id'));
+    }
+
+    public function test_renewals_preserve_history_but_only_current_contracts_drive_the_projection(): void
+    {
+        $this->owner();
+        $this->workbook();
+        $room = Room::create(['name' => 'A1', 'price' => 2000000, 'ac_type' => 'Non-AC']);
+        $tenant = Tenant::create(['name' => 'Penghuni A', 'phone' => '123', 'room_id' => $room->id,
+            'started_at' => '2026-12-05', 'monthly_rent' => 850000, 'contract_ends_at' => '2027-12-04']);
+        $common = ['room_id' => $room->id, 'tenant_id' => $tenant->id, 'source' => 'aplikasi'];
+        DB::table('tenant_contracts')->insert($common + [
+            'started_at' => '2026-06-05', 'ends_at' => '2026-12-04', 'decision' => 'Diperpanjang',
+            'monthly_rent' => 750000, 'kind' => 'Baru',
+        ]);
+        DB::table('tenant_contracts')->insert($common + [
+            'started_at' => '2026-12-05', 'ends_at' => '2027-12-04', 'monthly_rent' => 850000, 'kind' => 'Perpanjangan',
+        ]);
+        $page = $this->get('/simulasi')->assertOk();
+        $base = $page->viewData('baseline');
+        $this->assertEquals([6, 12], $base['contract_durations']);
+        $this->assertEquals(1, $base['renewal_rate']);
+        $this->assertEquals(1 / 7, $base['new_tenants_per_month']);
+        $this->assertEquals(40000, $base['variable_cost_per_occupied']);
+        $this->assertSame(850000, $page->viewData('result')['projection'][0]['base_revenue']);
+        $this->assertEmpty($page->viewData('result')['affected_tenants']);
+        $this->post('/simulasi/hitung', ['effective_month' => '2027-01', 'application_mode' => 'renewal'] + self::SCENARIO)
+            ->assertSessionHasNoErrors();
+        $result = $this->get('/simulasi')->assertOk()->viewData('result');
+        $this->assertCount(1, $result['affected_tenants']);
+        $this->assertSame('2027-12', $result['affected_tenants'][0]['effective_month']);
+    }
+
+    public function test_live_room_changes_and_move_out_without_workbook(): void
+    {
+        $this->owner();
+        $room = Room::create(['name' => 'A1', 'price' => 1000000, 'ac_type' => 'AC']);
+        $tenant = Tenant::create(['name' => 'Pemilik kontrak', 'phone' => '123', 'room_id' => $room->id, 'started_at' => '2026-09-01']);
+        $this->get('/simulasi')->assertOk()->assertSee('Biaya belum diisi')
+            ->assertViewHas('result', fn ($result) => !$result['profit_available'] && $result['projection'][0]['base_revenue'] === 1000000);
+        $this->get('/simulasi/data')->assertOk()->assertSee('1 kontrak aktif tanpa tanggal akhir');
+        $this->post('/simulasi/simpan', ['name' => 'Tanpa biaya'] + self::SCENARIO)->assertSessionHasNoErrors();
+        $result = json_decode(DB::table('sim_scenarios')->sole()->results, true);
+        $this->assertArrayNotHasKey('profit', $result['projection'][0]);
+        $this->assertNull($result['payback_month']);
+        $room->update(['price' => 1250000]);
+        $this->get('/simulasi')->assertOk()->assertViewHas('result', fn ($result) => $result['projection'][0]['base_revenue'] === 1250000);
+        $this->delete('/penghuni/'.$tenant->id)->assertRedirect();
+        $this->get('/simulasi')->assertOk()->assertViewHas('result', fn ($result) => $result['projection'][0]['base_revenue'] === 0 && !$result['affected_tenants']);
+        $this->post('/simulasi/hitung', ['scenario' => 'invalid', 'period' => 48])->assertSessionHasErrors(['scenario', 'period']);
     }
 }

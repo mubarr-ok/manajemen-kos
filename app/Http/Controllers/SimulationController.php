@@ -19,7 +19,7 @@ class SimulationController extends Controller
 {
     public function index(Request $request, SimulationEngine $engine, OperationalSimulationData $operational, RentIncreaseWhatIf $whatIf): View
     {
-        $data = $this->simulationData($operational);
+        $data = $operational->records();
         $records = $data['records'];
         $visibleScenarios = config('simulasi.visible_scenarios', ['increase']);
         $saved = DB::table('sim_scenarios')->whereNull('sim_dataset_id')->whereIn('type', $visibleScenarios)->latest()->limit(30)->get();
@@ -37,7 +37,6 @@ class SimulationController extends Controller
         $competitorSnapshot = $data['competitor_snapshot'];
         $parameterSnapshot = $data['parameter_snapshot'];
         $profile = $data['profile'];
-        $result=$reopened?json_decode($reopened->results,true):null;$parameters=$reopenedParameters;
         if (!$reopened) {
             $parameters = ['scenario'=>'increase','period'=>$period,'increase_type'=>'percent','increase'=>10,
                 'effective_month'=>now('Asia/Jakarta')->format('Y-m'),'application_mode'=>'renewal','horizon'=>12,
@@ -48,9 +47,6 @@ class SimulationController extends Controller
                 && (int) ($submittedParameters['period'] ?? 0) === $period) {
                 $parameters = array_merge($parameters, $submittedParameters);
             }
-            $result = $whatIf->calculate($baseline, $records, $parameters);
-            $result['profit_available'] = (bool) $data['profile'];
-            $result['confidence'] = $readiness['confidence'];
         } else {
             $parameters = array_merge([
                 'scenario'=>'increase', 'period'=>$period, 'increase_type'=>'percent', 'increase'=>5,
@@ -58,12 +54,11 @@ class SimulationController extends Controller
                 'horizon'=>12, 'vacancy_months'=>1, 'rounding'=>0,
                 'include_new_tenant_impact'=>'1', 'response'=>'basis',
             ], $reopenedParameters ?? []);
-            $result = $whatIf->calculate($baseline, $records, $parameters);
-            $result['profit_available'] = (bool) $profile;
-            $result['confidence'] = $readiness['confidence'];
         }
-        $source_label = $data['source_label'] ?? 'data operasional KosKita';
-        return view('simulations.index', compact('records','period','baseline','scenario','saved','compare','renovationDefaults','renovationOptions','readiness','profile','competitorSnapshot','parameterSnapshot','result','parameters','source_label'));
+        $result = $this->project($whatIf, $baseline, $data, $parameters);
+        $result['confidence'] = $readiness['confidence'];
+        $costSource = $data['cost_source'];
+        return view('simulations.index', compact('records','period','baseline','scenario','saved','compare','renovationDefaults','renovationOptions','readiness','profile','competitorSnapshot','parameterSnapshot','result','parameters','costSource'));
     }
 
     public function calculate(Request $request, SimulationEngine $engine, OperationalSimulationData $operational)
@@ -87,7 +82,7 @@ class SimulationController extends Controller
             'vacancy_min'=>['required_if:scenario,renovation','nullable','integer','min:0'],'vacancy_mode'=>['required_if:scenario,renovation','nullable','integer','min:0'],'vacancy_max'=>['required_if:scenario,renovation','nullable','integer','min:0'],
             'premium_min'=>['required_if:scenario,renovation','nullable','numeric','between:0,100'],'premium_mode'=>['required_if:scenario,renovation','nullable','numeric','between:0,100'],'premium_max'=>['required_if:scenario,renovation','nullable','numeric','between:0,100'],
         ], [], ['occupancy_drop'=>'penurunan jumlah kamar terisi','fixed_increase'=>'kenaikan biaya tetap','variable_increase'=>'kenaikan biaya per kamar','increase'=>'kenaikan tarif','discount_rate'=>'perkiraan kenaikan nilai uang per tahun']);
-        $data=$this->simulationData($operational); $records=$data['records'];
+        $data=$operational->records(); $records=$data['records'];
         $base=$engine->baseline($records,(int) $validated['period']);
         $this->validateIncreaseValue($validated, $base);
         return redirect()->route('simulations.index', [
@@ -133,17 +128,39 @@ class SimulationController extends Controller
             'response'=>['required',Rule::in(['rendah','basis','tinggi'])],
             'segment'=>['required',Rule::in(['semua','AC','Non-AC'])],
         ]);
-        $simulationData=$this->simulationData($operational); $records=$simulationData['records'];
+        $simulationData=$operational->records(); $records=$simulationData['records'];
         $base=$engine->baseline($records,(int)$data['period']);
         $this->validateIncreaseValue($data, $base);
-        $result=$whatIf->calculate($base,$records,$data);
-        $result['profit_available']=(bool) $simulationData['profile'];
-        $result['assumptions']['source_data_file']=$simulationData['parameter_snapshot']?->filename;
-        DB::table('sim_scenarios')->insert(['sim_dataset_id'=>null,'sim_cost_profile_id'=>$this->currentCostProfileVersion() ? DB::table('sim_cost_profiles')->where('version',$this->currentCostProfileVersion())->value('id') : null,'user_id'=>auth()->id(),'name'=>$data['name'],'type'=>'increase','parameters'=>json_encode($data),'results'=>json_encode($result),'created_at'=>now(),'updated_at'=>now()]);
+        $result = $this->project($whatIf, $base, $simulationData, $data);
+        DB::table('sim_scenarios')->insert(['sim_dataset_id'=>null,'sim_cost_profile_id'=>$simulationData['profile']?->id,'user_id'=>auth()->id(),'name'=>$data['name'],'type'=>'increase','parameters'=>json_encode($data),'results'=>json_encode($result),'created_at'=>now(),'updated_at'=>now()]);
         return redirect()->route('simulations.index', [
             'scenario' => $data['scenario'],
             'period' => $data['period'],
         ])->with('simulation_parameters', $data)->with('status', 'Skenario disimpan.');
+    }
+
+    private function project(RentIncreaseWhatIf $whatIf, array $baseline, array $data, array $parameters): array
+    {
+        $result = $whatIf->calculate($baseline, $data['records'], $parameters);
+        $result['profit_available'] = (bool) $data['profile'];
+        $result['assumptions']['source'] = 'Kamar dan kontrak operasional KosKita';
+        $result['assumptions']['cost_source'] = $data['cost_source'];
+        $result['assumptions']['cost_file'] = $data['profile']->filename ?? null;
+        $result['assumptions']['competitor_file'] = $data['competitor_snapshot']?->filename;
+        $result['assumptions']['response_file'] = $data['parameter_snapshot']?->filename;
+
+        // Keep cost-dependent estimates out of saved plans and exports when there is no cost basis.
+        if (!$result['profit_available']) {
+            $result['safe_extra_vacancy'] = $result['payback_month'] = null;
+            $result['sensitivity'] = $result['sensitivity_matrix'] = [];
+            foreach ($result['projection'] as $index => $month) {
+                $result['projection'][$index] = array_diff_key($month, array_flip([
+                    'base_profit', 'profit', 'delta_profit', 'cumulative_delta',
+                ]));
+            }
+        }
+
+        return $result;
     }
 
     public function status(OperationalSimulationData $operational): View
@@ -220,6 +237,7 @@ class SimulationController extends Controller
         $rooms = collect($data['records']['Kamar'] ?? []);
         $contracts = collect($data['records']['Kontrak_Penghuni'] ?? [])->map(fn ($row) => $row['data'] ?? $row);
         $validContracts = $contracts->filter(fn ($contract) => !empty($contract['id_kamar']) && !empty($contract['tgl_mulai']) && !empty($contract['tgl_selesai']))->count();
+        $missingEnds = $contracts->filter(fn ($contract) => $contract['aktif'] && $contract['tgl_selesai'] === '9999-12-31')->count();
         $roomComplete = $rooms->filter(fn ($row) => !empty(($row['data'] ?? $row)['tipe']))->count();
         $months = (int) ($data['history_months'] ?? 0);
         $profile = (bool) ($data['profile'] ?? null);
@@ -233,21 +251,29 @@ class SimulationController extends Controller
                 'ready' => $roomTypesReady,
                 'partial' => $roomComplete > 0,
                 'detail' => $roomComplete.' dari '.$roomCount.' kamar memiliki tipe AC atau Non-AC.',
-                'source' => $data['source_label'] ?? 'Data operasional KosKita',
+                'source' => 'Data operasional KosKita',
             ],
             [
                 'label' => 'Cakupan baseline bulanan',
                 'ready' => $months >= 12,
                 'partial' => $months > 0,
                 'detail' => $months.' bulan tersedia untuk menghitung kondisi awal.',
-                'source' => $data['source_label'] ?? 'Data operasional KosKita',
+                'source' => 'Data operasional KosKita',
             ],
             [
                 'label' => 'Data kontrak',
-                'ready' => $validContracts > 0 && $validContracts === $contracts->count(),
+                'ready' => $validContracts > 0 && $validContracts === $contracts->count() && !$missingEnds,
                 'partial' => $validContracts > 0,
-                'detail' => $validContracts.' dari '.$contracts->count().' catatan kontrak memiliki kamar dan tanggal yang dapat dihitung.',
-                'source' => $data['source_label'] ?? 'Data operasional KosKita',
+                'detail' => $validContracts.' dari '.$contracts->count().' catatan kontrak memiliki kamar dan tanggal mulai.'
+                    .($missingEnds ? ' Ada '.$missingEnds.' kontrak aktif tanpa tanggal akhir.' : ''),
+                'source' => 'Data operasional KosKita',
+            ],
+            [
+                'label' => 'Harga kos pembanding',
+                'ready' => (bool) $data['competitor_snapshot'],
+                'partial' => false,
+                'detail' => count($data['records']['Kompetitor_3km']).' harga penawaran. '.($data['competitor_snapshot']?->filename ?? ''),
+                'source' => $data['competitor_snapshot'] ? 'Impor kompetitor' : 'Belum ada',
             ],
             [
                 'label' => 'Respons penghuni',
@@ -255,8 +281,8 @@ class SimulationController extends Controller
                 'partial' => $responsePoints > 0,
                 'assumption' => true,
                 'detail' => $responsePoints
-                    ? $responsePoints.' tingkat respons tersedia sebagai asumsi pada file simulasi; belum dikalibrasi dengan riwayat kenaikan tarif KosKita.'
-                    : 'Belum ada riwayat respons kenaikan tarif; simulasi memakai asumsi bawaan.',
+                    ? $responsePoints.' tingkat respons dari '.$data['parameter_snapshot']->filename.'.'
+                    : 'Belum ada parameter. Dampak pada perpanjangan dan penghuni baru dianggap nol.',
                 'source' => $responsePoints ? 'Asumsi dari file simulasi' : 'Asumsi bawaan',
             ],
             [
@@ -264,9 +290,10 @@ class SimulationController extends Controller
                 'ready' => $profile,
                 'partial' => false,
                 'detail' => $profile
-                    ? 'Versi '.$data['profile']->version.' · berlaku sejak '.Carbon::parse($data['profile']->effective_at)->translatedFormat('d M Y').'.'
+                    ? ($data['profile']->filename ?? 'Versi '.$data['profile']->version).' · '.Carbon::parse($data['profile']->effective_at)->translatedFormat('d M Y').'.'
                     : 'Belum diisi; hasil laba dan titik impas belum dapat dihitung.',
-                'source' => $profile ? ($data['source_label'] ?? 'Diisi manual') : 'Belum ada',
+                'source' => $data['cost_source'],
+                'assumption' => $profile && $data['profile']->source !== 'input_manual',
             ],
         ];
 
@@ -276,6 +303,7 @@ class SimulationController extends Controller
         elseif (!$roomTypesReady) $gaps[] = 'Lengkapi tipe AC atau Non-AC pada data kamar.';
         if ($months < 6) $gaps[] = 'Cakupan baseline kurang dari enam bulan.';
         if ($validContracts === 0) $gaps[] = 'Lengkapi tanggal mulai dan akhir pada data kontrak agar dampak saat perpanjangan dapat dihitung.';
+        if ($missingEnds) $gaps[] = 'Lengkapi tanggal akhir kontrak agar tarif baru bisa diterapkan saat perpanjangan.';
         if (!$profile) $gaps[] = 'Isi rincian biaya agar perubahan laba dan titik impas dapat dihitung.';
 
         foreach ($groups as &$group) {
@@ -297,18 +325,6 @@ class SimulationController extends Controller
     private function currentCostProfileVersion(): ?int
     {
         return DB::table('sim_cost_profiles')->whereDate('effective_at','<=',now('Asia/Jakarta')->toDateString())->orderByDesc('version')->value('version');
-    }
-
-    private function simulationData(OperationalSimulationData $operational): array
-    {
-        $data = $operational->records();
-        $workbook = $operational->latestWhatIfDataset();
-        if (!$workbook) return $data;
-
-        return array_replace($data, $workbook, [
-            'source_label' => 'File Excel · '.$workbook['dataset']->filename,
-            'costs_available' => (bool) $workbook['profile'],
-        ]);
     }
 
     private function validateIncreaseValue(array $input, array $baseline): void

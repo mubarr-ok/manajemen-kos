@@ -124,7 +124,7 @@
         <div class="panel-heading">
             <div>
                 <h2 id="baseline-title">Ringkasan {{ $period }} bulan terakhir</h2>
-                <p>Data keterisian kamar dan tarif dari aplikasi, serta biaya bulanan yang tersimpan.</p>
+                <p>Riwayat hunian dan tarif kontrak dari KosKita · {{ $costSource }}.</p>
             </div>
             <form method="GET" action="{{ route('simulations.index') }}" class="baseline-period" data-auto-submit-form>
                 <input type="hidden" name="scenario" value="{{ $scenario }}">
@@ -162,8 +162,12 @@
             </div>
             <div>
                 <span>Laba operasional</span>
+                @if($profile)
                 <strong class="{{ $baseline['operating_profit'] < 0 ? 'result-negative' : '' }}">Rp {{ number_format($baseline['operating_profit'], 0, ',', '.') }}</strong>
                 <small>Margin {{ number_format($baseline['margin'] * 100, 1, ',', '.') }}%</small>
+                @else
+                    <strong>Belum tersedia</strong>
+                @endif
             </div>
             <div>
                 <span>Perpanjangan kontrak</span>
@@ -172,7 +176,7 @@
             </div>
             <div>
                 <span>Kamar terisi agar tidak rugi</span>
-                <strong>{{ $baseline['break_even_occupancy'] === null ? '—' : number_format($baseline['break_even_occupancy'] * 100, 1, ',', '.') . '%' }}</strong>
+                <strong>{{ !$profile || $baseline['break_even_occupancy'] === null ? '—' : number_format($baseline['break_even_occupancy'] * 100, 1, ',', '.') . '%' }}</strong>
                 <small>Tarif rata-rata Rp {{ number_format($baseline['average_rent'], 0, ',', '.') }}</small>
             </div>
         </div>
@@ -521,7 +525,7 @@
                     $lastProjection = $result['projection'][array_key_last($result['projection'])] ?? [];
                     $profitDelta = (int) ($lastProjection['cumulative_delta'] ?? 0);
                     $revenueMax = max(1, ...array_column($result['projection'], 'revenue'), ...array_column($result['projection'], 'base_revenue'));
-                    $profitMax = max(1, ...array_map(fn($point) => abs($point['cumulative_delta']), $result['projection']));
+                    $profitMax = max(1, ...array_map(fn($point) => abs($point['cumulative_delta'] ?? 0), $result['projection']));
                     $occupiedMax = max(1, (float) ($firstProjection['base_occupied'] ?? 1));
                     $competitorPrices = collect($records['Kompetitor_3km'] ?? [])->map(fn($row) => (int) ($row['data']['harga_bulanan'] ?? 0))->filter(fn($price) => $price > 0)->sort()->values();
                 @endphp
@@ -571,6 +575,8 @@
                     <details class="simulation-assumptions"><summary>Buka tabel selisih laba kumulatif</summary><div class="table-scroll"><table class="sim-projection-table"><thead><tr><th>Bulan</th><th>Selisih laba bulan ini</th><th>Selisih laba kumulatif</th></tr></thead><tbody>@foreach($result['projection'] as $line)<tr><td data-label="Bulan">{{ $line['month'] }}</td><td data-label="Selisih bulan ini">{{ $line['delta_profit'] >= 0 ? '+' : '−' }}Rp {{ number_format(abs($line['delta_profit']), 0, ',', '.') }}</td><td data-label="Selisih kumulatif">{{ $line['cumulative_delta'] >= 0 ? '+' : '−' }}Rp {{ number_format(abs($line['cumulative_delta']), 0, ',', '.') }}</td></tr>@endforeach</tbody></table></div></details>
                 </section>
 
+                @endif
+
                 <section class="simulation-output-section" aria-labelledby="occupancy-projection-title">
                     <h3 id="occupancy-projection-title">Perkiraan kamar terisi</h3>
                     <div class="occupancy-projection" role="img" aria-label="Perbandingan kamar terisi tanpa kenaikan dan pada skenario kenaikan.">@foreach($result['projection'] as $line)<div class="occupancy-month"><span>{{ \Carbon\Carbon::createFromFormat('Y-m', $line['month'])->translatedFormat('M y') }}</span><div class="occupancy-bars"><i class="occupancy-base" style="height:{{ max(2, $line['base_occupied'] / $occupiedMax * 100) }}%" aria-label="{{ $line['base_occupied'] }} kamar tanpa kenaikan"></i><i class="occupancy-scenario" style="height:{{ max(2, $line['occupied'] / $occupiedMax * 100) }}%" aria-label="{{ $line['occupied'] }} kamar dengan kenaikan"></i></div></div>@endforeach</div>
@@ -578,6 +584,7 @@
                     <details class="simulation-assumptions"><summary>Buka tabel data kamar terisi</summary><div class="table-scroll"><table class="sim-projection-table"><thead><tr><th>Bulan</th><th>Tanpa kenaikan</th><th>Dengan kenaikan</th><th>Kamar kosong tambahan</th></tr></thead><tbody>@foreach($result['projection'] as $line)<tr><td data-label="Bulan">{{ $line['month'] }}</td><td data-label="Tanpa kenaikan">{{ number_format($line['base_occupied'], 2, ',', '.') }}</td><td data-label="Dengan kenaikan">{{ number_format($line['occupied'], 2, ',', '.') }}</td><td data-label="Kamar kosong tambahan">{{ number_format($line['extra_vacancy'], 2, ',', '.') }}</td></tr>@endforeach</tbody></table></div></details>
                 </section>
 
+                @if($result['profit_available'] ?? false)
                 <section class="simulation-output-section" aria-labelledby="sensitivity-title">
                     <h3 id="sensitivity-title">Perbandingan asumsi reaksi penghuni</h3>
                     <p>Nilai laba berikut menunjukkan perbedaan kumulatif jika asumsi respons diubah.</p>
@@ -652,7 +659,14 @@
                 <dl class="assumption-grid">
                     @foreach(($result['assumptions'] ?? []) as $key => $value)
                         <div>
-                            <dt>{{ ucfirst(str_replace('_', ' ', (string) $key)) }}</dt>
+                            <dt>{{ match ($key) {
+                                    'source' => 'Sumber data',
+                                    'cost_source' => 'Sumber biaya',
+                                    'cost_file' => 'Berkas biaya',
+                                    'competitor_file' => 'Berkas pembanding',
+                                    'response_file' => 'Berkas asumsi respons',
+                                    default => ucfirst(str_replace('_', ' ', (string) $key)),
+                                } }}</dt>
                             <dd>
                                 @if(is_array($value))
                                     {{ json_encode($value, JSON_UNESCAPED_UNICODE) }}
@@ -760,7 +774,10 @@
                                             Laba Rp {{ number_format((int) ($res['profit'] ?? 0), 0, ',', '.') }} · Margin {{ number_format((float) ($res['margin'] ?? 0) * 100, 1, ',', '.') }}%
                                         @elseif($scenarioRow->type === 'increase')
                                             @php($lastSavedProjection = $res['projection'][array_key_last($res['projection'] ?? [])] ?? [])
-                                            Selisih laba kumulatif {{ ($lastSavedProjection['cumulative_delta'] ?? 0) >= 0 ? '+' : '−' }}Rp {{ number_format(abs((int) ($lastSavedProjection['cumulative_delta'] ?? 0)), 0, ',', '.') }} · Pendapatan akhir Rp {{ number_format((int) ($lastSavedProjection['revenue'] ?? 0), 0, ',', '.') }}
+                                            @if($res['profit_available'] ?? true)
+                                                Selisih laba kumulatif {{ ($lastSavedProjection['cumulative_delta'] ?? 0) >= 0 ? '+' : '−' }}Rp {{ number_format(abs((int) ($lastSavedProjection['cumulative_delta'] ?? 0)), 0, ',', '.') }} ·
+                                            @endif
+                                            Pendapatan akhir Rp {{ number_format((int) ($lastSavedProjection['revenue'] ?? 0), 0, ',', '.') }}
                                         @else
                                             Biaya Rp {{ number_format((int) ($res['cost'] ?? 0), 0, ',', '.') }} · +Rp {{ number_format((int) ($res['monthly_gain'] ?? 0), 0, ',', '.') }}/bln · Balik modal {{ isset($res['payback_months']) && $res['payback_months'] !== null ? number_format((float) $res['payback_months'], 1, ',', '.') . ' bln' : '—' }}
                                         @endif
