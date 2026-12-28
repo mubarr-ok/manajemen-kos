@@ -1,6 +1,8 @@
 # DESIGN.md — KosKita
 
-> Panduan visual dan perilaku UI yang mencerminkan implementasi aplikasi saat ini. Dokumen ini merujuk pada layout Blade di `resources/views/` dan stylesheet di `public/css/app.css` (dipanggil melalui Vite dari `resources/css/app.css`). Jika implementasi berubah, perbarui panduan ini agar tetap menjadi catatan desain yang akurat.
+**Diperbarui 28 Desember 2026** · [Kebutuhan produk](PRD.md) · [Menjalankan proyek](README.md)
+
+Panduan ini mengikuti [tampilan Blade](resources/views/) dan [gaya komponen](public/css/app.css) yang dimuat melalui [Vite](resources/css/app.css).
 
 <div align="center">
 
@@ -19,11 +21,12 @@ Warna hangat · Aksen lime · Navigasi samping · Kartu dan tabel responsif
 | Area | Pola saat ini |
 |---|---|
 | **Kanvas** | Latar Mist dengan panel putih yang terpisah jelas |
-| **Sorotan** | Kartu pemasukan lime; kartu metrik lain tetap netral |
+| **Sorotan** | Lime menandai pemasukan di dashboard, tambahan laba di simulasi, dan opsi aktif |
 | **Navigasi desktop** | Navigasi pill di topbar dan rail ikon di kiri |
 | **Navigasi mobile** | Tombol Menu membuka drawer dari samping |
 | **Kamar** | Kartu geser satu kolom per langkah |
 | **Penghuni dan pembayaran** | Tabel berpaginasi yang berubah menjadi kartu di layar kecil |
+| **Simulasi** | Empat pengaturan cepat, sumber data, proyeksi bulanan, dan dialog penyimpanan |
 
 ### Daftar isi
 
@@ -37,6 +40,7 @@ Warna hangat · Aksen lime · Navigasi samping · Kartu dan tabel responsif
   - [Navigasi](#navigasi)
   - [Dashboard](#dashboard)
   - [Simulasi](#simulasi)
+    - [Dialog Simpan rencana](#dialog-simpan-rencana)
   - [Impor data](#impor-data)
   - [Autentikasi](#autentikasi)
   - [Kartu kamar dan carousel](#kartu-kamar-dan-carousel)
@@ -137,19 +141,19 @@ Format yang dipakai: rupiah dengan titik ribuan (`Rp 850.000`), tanggal singkat 
 ### Desktop (di atas 767 px)
 
 - Shell terpusat, lebar maksimum 1600 px, dengan topbar dan rail ikon di sisi kiri.
-- Topbar menampilkan logo KosKita, navigasi pill **Dashboard / Kamar / Penghuni / Pembayaran**, nama pemilik, tanggal, tombol Keluar, dan tombol tema.
-- Rail samping menyediakan tujuan operasional utama. Simulasi dibuka dari dashboard/aksi terkait, tanpa ikon tersendiri pada rail. Keluar ditempatkan terpisah di sisi bawah layar.
+- Topbar berisi logo KosKita, navigasi **Dashboard / Kamar / Penghuni / Pembayaran**, tanggal, nama pemilik dalam label berbentuk pil, dan tombol tema.
+- Rail kiri memuat empat tujuan utama. Buka **Simulasikan kenaikan tarif** dari dashboard. Tempatkan ikon **Keluar** berwarna merah terpisah dari navigasi di sudut kiri bawah layar agar tetap terjangkau saat halaman digulir. Tampilkan konfirmasi sebelum mengakhiri sesi.
 - Konten dibatasi oleh `.page-wrap` dengan lebar maksimum 1440 px.
 - Dashboard memakai empat kartu metrik dan panel analitik; grid turun menjadi dua kolom pada lebar yang lebih kecil. Panel kamar dan tindak lanjut disusun berdampingan pada ruang yang cukup, lalu bertumpuk saat lebar berkurang.
 
 ### Tablet dan ponsel
 
 - Breakpoint utama: `1100px`, `767px`, dan `420px`.
-- Di bawah 767 px, shell menjadi penuh layar, topbar tetap terlihat saat halaman digulir, navigasi pill desktop dan tanggal disembunyikan.
+- Pada lebar hingga 767 px, shell menjadi penuh layar, topbar tetap terlihat saat halaman digulir, navigasi pill desktop dan tanggal disembunyikan.
 - Tombol **Menu** membuka drawer dari kiri dengan scrim. Drawer memiliki label navigasi, tautan dengan ikon dan teks, serta kontrol tutup. Hindari menggantinya dengan bottom navigation.
 - Dashboard menggunakan grid dua kolom pada ponsel, lalu satu kolom pada lebar maksimum 420 px.
 - Kartu kamar menjadi satu kolom pada ponsel. Tabel penghuni dan pembayaran berubah menjadi baris bergaya kartu dengan label kolom yang tetap terbaca.
-- Formulir dua kolom menjadi satu kolom. Aksi simpan melebar penuh pada layar kecil.
+- Formulir dua kolom menjadi satu kolom. Aksi simpan pada halaman melebar penuh. Dialog dapat mempertahankan dua tombol berdampingan.
 - Pertahankan ruang aman perangkat (`safe-area-inset-bottom`) pada drawer.
 
 ## Komponen dan perilaku
@@ -166,7 +170,8 @@ Format yang dipakai: rupiah dengan titik ribuan (`Rp 850.000`), tanggal singkat 
 - Empat kartu menunjukkan pemasukan, kontrak berakhir 30 hari, sewa belum tercatat, dan kamar tersedia. Kartu pemasukan adalah satu-satunya kartu metrik berwarna lime.
 - Kartu lain memakai permukaan putih dan ikon garis dalam lingkaran lembut.
 - Cantumkan perubahan dibanding bulan lalu bila ada data pembanding; saat tidak ada, jangan menyimpulkan perubahan.
-- Analisis menampilkan tren pemasukan enam bulan dan persentase pembayaran tepat waktu. KPI ketepatan waktu disembunyikan jika ada penghuni periode terkait tanpa tanggal jatuh tempo.
+- Analisis menampilkan tren pemasukan enam bulan dan persentase pembayaran tepat waktu. Tampilkan **Belum cukup data** bila tanggal jatuh tempo yang diperlukan tidak tersedia atau belum ada tagihan yang dapat dinilai.
+- Panel **Tindak lanjut** memakai bulan berjalan. Pertahankan status **Belum tercatat** sampai akhir hari jatuh tempo. Ubah menjadi **Terlambat** pada hari berikutnya (WIB) jika pembayaran belum masuk.
 - Tampilkan proporsi nilai pemasukan dari pembayaran berlabel data nyata dan sintetis.
 - Tampilkan kartu kamar ringkas dengan nomor, nama penghuni bila ada, harga, dan status; geser satu kolom per langkah. Kartu membuka detail kamar.
 - Bagian pembayaran tertunda menampilkan penghuni yang belum tercatat, tanggal jatuh tempo, dan status terlambat. Tampilkan juga jatuh tempo tujuh hari ke depan serta kontrak yang berakhir dalam 30 hari bila ada.
@@ -174,18 +179,39 @@ Format yang dipakai: rupiah dengan titik ribuan (`Rp 850.000`), tanggal singkat 
 
 ### Simulasi
 
-- Halaman utama hanya menampilkan simulasi kenaikan tarif. Skenario stress dan renovasi tidak ditampilkan.
-- Tampilkan baseline dari data kamar, penghuni, kontrak, dan biaya KosKita dengan pemilih periode 3/6/12/24 bulan. Tandai keyakinan dan arahkan pemilik ke data yang perlu dilengkapi.
-- Formulir kenaikan tarif menyebut satuan, waktu berlaku, cakupan, dan asumsi respons.
-- Tampilkan laba, okupansi, margin, titik impas, proyeksi bulanan, rentang hasil, sensitivitas, serta asumsi yang membentuk hasil.
-- Grafik proyeksi membedakan baseline dan skenario dengan garis dan legenda yang tetap terbaca di tema gelap.
-- Skenario kenaikan tarif tersimpan dapat dibuka kembali, dibandingkan (maksimal tiga), dan diekspor sebagai CSV/XLSX.
-- Halaman **Data dan asumsi simulasi** memperlihatkan tipe kamar, cakupan baseline, catatan kontrak, asumsi respons penghuni, dan profil biaya. Data kos pembanding menjadi referensi terpisah.
-- Simulasi hanya membaca data operasional. Profil biaya dan skenario tersimpan sebagai versi terpisah; hitung skenario tidak mengubah kamar, penghuni, atau pembayaran.
+Halaman **Simulasi kenaikan tarif sewa** menampilkan satu jenis simulasi. Kepala halaman menempatkan **Data dan asumsi simulasi** sebagai tombol bergaris dan **Kembali ke dashboard** sebagai tombol utama berkontras tinggi.
+
+| Urutan | Isi dan perilaku |
+|---|---|
+| Ringkasan | Empat label menampilkan kenaikan, lama proyeksi, waktu penerapan, dan reaksi penghuni. Sorot kenaikan dengan lime. Letakkan sumber data di bawahnya, lalu sediakan **Simpan rencana** dan **Salin Pesan WhatsApp**. |
+| Besar kenaikan | Pilih satuan % atau Rp, nilai cepat, atau masukkan angka sendiri. Tampilkan satuan di dekat angka dan pertahankan tombol **Perbarui hasil**. |
+| Pengaturan lain | Sejajarkan **Horizon waktu**, **Tarif mulai berlaku**, dan **Reaksi penghuni** dalam tiga kolom. Tiap kolom memuat judul, petunjuk singkat, dan pilihan dengan status `aria-pressed`. |
+| Hasil | Sorot **Tambahan laba** kumulatif. Tiga kartu netral merangkum pemasukan, perkiraan kamar terisi, dan tarif rata-rata pada bulan terakhir. Tampilkan pembanding harga hanya jika tersedia. |
+| Rincian | Gunakan garis cokelat putus-putus untuk tarif tetap dan garis lime utuh untuk tarif baru. Sediakan legenda, tabel **Lihat angka grafik**, dan maksimal empat penghuni terdampak terdekat. |
+| Riwayat | Tempatkan **Skenario tersimpan** setelah bagian pengaturan lanjutan jika sudah ada rencana. Beri jarak antarbagian dan sediakan aksi buka, bandingkan hingga tiga skenario, serta ekspor CSV/XLSX. |
+
+**Identitas sumber.** Baris **Sumber** di ringkasan atas mengikuti data perhitungan aktif. Tampilkan nama berkas saat memakai salinan Excel atau **data operasional KosKita** jika belum ada salinan `whatif`. Halaman **Data dan asumsi simulasi** memeriksa data operasional dan profil biaya. Label di halaman tersebut tidak menentukan sumber proyeksi. Lihat [aturan sumber perhitungan](PRD.md#sumber-perhitungan).
+
+**Tata letak responsif.** Pada lebar hingga 1180 px, kartu hasil membentuk dua kolom. Pada 960 px ke bawah, tiga kelompok pengaturan ditumpuk. Pada 540 px ke bawah, kartu hasil menjadi satu kolom. Pada 420 px ke bawah, tombol simpan dan salin pesan tersusun vertikal. Jika grafik lebih lebar dari layar, hanya area grafik yang bergulir mendatar.
+
+#### Dialog Simpan rencana
+
+Gunakan `<dialog>` dengan gaya dasar `.room-edit-dialog` dan penyesuaian `.simulation-save-dialog`. [Ringkasan pilihan](resources/views/simulations/plan-summary.blade.php) dipakai bersama oleh [halaman dan dialog](resources/views/simulations/dashboard.blade.php) agar keduanya menunjukkan nilai yang sama.
+
+| Bagian | Spesifikasi |
+|---|---|
+| Posisi | Terpusat terhadap layar. Lebar maksimal 540 px dengan ruang minimal 16 px di setiap sisi. Tinggi maksimum `calc(100dvh - 32px)`. Kunci gulir halaman selama dialog terbuka. |
+| Kepala | Judul **Simpan rencana**, keterangan bahwa hasil dihitung ulang dan tarif kamar tetap sama, serta ikon tutup di kanan atas dengan nama aksesibel **Tutup**. |
+| Isi | Empat label pilihan aktif, kemudian kolom **Nama rencana** dengan fokus otomatis. Batas 120 karakter. Tampilkan pesan kesalahan di bawah kolom untuk nama kosong atau hanya spasi. |
+| Aksi | Pisahkan footer dengan garis tipis. Letakkan **Batal** di kiri dan **Simpan rencana** di kanan. Saat mengirim, tombol berubah menjadi **Menyimpan…** dan dinonaktifkan. |
+| Pembatalan | **Batal**, ikon tutup, Escape, dan klik pada latar di luar dialog menutup popup tanpa menyimpan. |
+| Setelah berhasil | Tampilkan **Skenario disimpan.** dan pertahankan parameter pada halaman hasil setelah pengalihan. |
+
+Gunakan padding 24 px dan jarak 20 px pada ukuran standar. Pada lebar hingga 540 px, gunakan padding 18 px, jarak 16 px, dan teks input 16 px. Pada lebar hingga 480 px, susun label dalam dua kolom. Pada layar dengan tinggi hingga 380 px, gunakan padding vertikal 14 px dan jarak 10 px. Izinkan gulir di dalam dialog bila ruang masih terbatas.
 
 ### Impor data
 
-- Form unggah berada di panel terpisah dengan batas berkas 5 MB, maksimal 2.000 baris data, dan tautan template CSV.
+- Buka **Impor pembayaran** dari halaman Pembayaran. Panel unggah menyediakan templat CSV dan menyebut batas 5 MB serta 2.000 baris. Riwayat kosong berarti belum ada unggahan pembayaran yang tercatat.
 - Halaman tinjauan menampilkan jumlah baris siap, bermasalah, dan dilewati; tabel menunjukkan alasan validasi per baris.
 - Sebelum konfirmasi, jelaskan jumlah pembayaran yang akan ditambahkan. Saat selesai, tampilkan kode batch, jumlah ditambahkan, dan jumlah dilewati.
 - Batch yang masih dalam status pemeriksaan memiliki tindakan **Batalkan pemeriksaan** dengan dialog konfirmasi. Tindakan ini mempertahankan pratinjau di riwayat dan tidak menambahkan pembayaran.
@@ -264,7 +290,7 @@ Gunakan kelipatan 4 px untuk jarak. Panel desktop umumnya berpadding 24 px, pane
 
 - Pesan validasi unggahan menyebut batas ukuran/baris atau tindakan berikutnya tanpa menampilkan stack trace, path server, atau isi exception.
 - Status batch impor dibedakan jelas: perlu diperiksa, selesai, atau dibatalkan. Konfirmasi impor dan pembatalan menjelaskan dampaknya sebelum tindakan dijalankan.
-- Batas unggahan saat ini adalah 5 MB dan 2.000 baris data. Saat jumlah batch pemeriksaan tertunda mencapai 10 atau rate limit aktif, tampilkan pesan yang bisa dipahami dan arahkan pengguna menyelesaikan/membatalkan batch lama atau menunggu.
+- Batas unggahan pembayaran adalah 5 MB dan 2.000 baris data. Saat jumlah batch pemeriksaan tertunda mencapai 10 atau rate limit aktif, tampilkan pesan yang bisa dipahami dan arahkan pengguna menyelesaikan/membatalkan batch lama atau menunggu.
 - Jangan menaruh rahasia, kredensial, atau nilai `.env` di UI, dokumentasi tangkapan layar, maupun pesan error.
 - Untuk produksi, debug Laravel dinonaktifkan dan aplikasi memakai HTTPS dengan cookie sesi secure. Ini adalah pengaturan deployment, bukan token visual.
 
@@ -275,5 +301,7 @@ Gunakan kelipatan 4 px untuk jarak. Panel desktop umumnya berpadding 24 px, pane
 - [ ] Layout diuji pada desktop, tablet, dan ponsel; tidak ada navigasi bawah.
 - [ ] Form, dropdown, dialog, status kosong, error, dan sukses punya keadaan yang jelas.
 - [ ] Nominal pembayaran tetap dapat diinput manual.
+- [ ] Empat pilihan pada dialog **Simpan rencana** sama dengan ringkasan halaman.
+- [ ] Periksa dialog pada 320 × 568, 390 × 844, 667 × 320, dan 1280 × 800 px. Uji nama kosong, penutupan dengan Escape, dan penyimpanan dengan parameter selain nilai awal.
 - [ ] Navigasi keyboard, fokus, kontras, dan `prefers-reduced-motion` tetap berfungsi.
 - [ ] Angka, rupiah, tanggal, dan copy memakai format Bahasa Indonesia yang konsisten.

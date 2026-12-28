@@ -898,9 +898,26 @@
             }
 
             const saveDialog = document.querySelector('[data-save-plan-dialog]');
-            document.querySelector('[data-open-save-plan]')?.addEventListener('click', () => saveDialog?.showModal());
-            document.querySelectorAll('[data-close-save-plan]').forEach((button) => button.addEventListener('click', () => saveDialog?.close()));
-            saveDialog?.addEventListener('click', (event) => { if (event.target === saveDialog) saveDialog.close(); });
+            if (saveDialog) {
+                const name = saveDialog.querySelector('#save-plan-name');
+                const error = saveDialog.querySelector('#save-plan-error');
+                const clearError = () => {
+                    name.removeAttribute('aria-invalid');
+                    error.hidden = true;
+                };
+                document.querySelector('[data-open-save-plan]').addEventListener('click', () => saveDialog.showModal());
+                saveDialog.addEventListener('click', (event) => {
+                    if (event.target === saveDialog || event.target.closest('[data-close-save-plan]')) saveDialog.close();
+                });
+                name.addEventListener('invalid', (event) => {
+                    event.preventDefault();
+                    name.setAttribute('aria-invalid', 'true');
+                    error.hidden = false;
+                    name.focus();
+                });
+                name.addEventListener('input', clearError);
+                saveDialog.addEventListener('close', clearError);
+            }
 
             document.querySelector('[data-copy-announcement]')?.addEventListener('click', async (event) => {
                 const message = event.currentTarget.dataset.copyMessage;

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,6 +28,15 @@ class Tenant extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function dueDateFor(string $period): ?CarbonImmutable
+    {
+        if (!$this->due_day) {
+            return null;
+        }
+
+        return CarbonImmutable::createFromFormat('!Y-m', $period)->day(min(28, (int) $this->due_day));
     }
 
     public function scopeOperationallyActive(Builder $query): Builder

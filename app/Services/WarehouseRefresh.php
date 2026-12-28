@@ -59,8 +59,7 @@ class WarehouseRefresh
                     ]);
                     $tenant = $payment->tenant;
                     $roomName = $payment->room_name ?: $tenant?->room?->name ?: $tenant?->room_name;
-                    $dueDay = $tenant?->due_day;
-                    $dueDate = $dueDay ? CarbonImmutable::createFromFormat('!Y-m-d', $payment->period.'-01')->day(min((int) $dueDay, 28)) : null;
+                    $dueDate = $payment->due_date;
                     DB::table('dw_fact_pembayaran')->insert([
                         'payment_id' => $payment->id,
                         'tanggal_id' => $dateId,

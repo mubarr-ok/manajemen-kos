@@ -56,16 +56,11 @@
 <section class="simulation-quick-controls sim-studio" aria-label="Pengaturan simulasi cepat">
     <div class="simulation-dashboard-actions simulation-dashboard-actions-top">
         <div class="sim-studio-summary">
-            <div class="sim-active-chips" aria-label="Ringkasan asumsi aktif">
-                <span class="sim-chip sim-chip-accent">{{ $activeIncreaseText }}</span>
-                <span class="sim-chip">{{ $currentHorizon }} bulan</span>
-                <span class="sim-chip">{{ $currentMode === 'direct' ? 'Langsung berlaku' : 'Saat perpanjangan' }}</span>
-                <span class="sim-chip">Reaksi {{ strtolower($responseNames[$currentResponse] ?? 'Normal') }}</span>
-            </div>
+            @include('simulations.plan-summary')
             <p>Sumber: {{ $source_label ?? 'data simulasi' }}. Respons penghuni adalah asumsi, bukan prediksi.</p>
         </div>
         <div class="simulation-dashboard-action-buttons">
-            <button type="button" class="button outline" data-open-save-plan>Simpan Rencana</button>
+            <button type="button" class="button outline" data-open-save-plan aria-haspopup="dialog" aria-controls="save-plan-dialog">Simpan rencana</button>
             <button type="button" class="button secondary" data-copy-announcement data-copy-message="{{ $message }}">Salin Pesan WhatsApp</button>
         </div>
     </div>
@@ -269,17 +264,36 @@
     </section>
 </div>
 
-<dialog class="simulation-save-dialog" data-save-plan-dialog aria-labelledby="save-plan-title">
-    <form method="POST" action="{{ route('simulations.save') }}">
+<dialog id="save-plan-dialog" class="room-edit-dialog simulation-save-dialog" data-save-plan-dialog
+        aria-labelledby="save-plan-title" aria-describedby="save-plan-description">
+    <form class="inline-edit" method="POST" action="{{ route('simulations.save') }}">
         @csrf
-        <input type="hidden" name="scenario" value="increase"><input type="hidden" name="period" value="{{ $period }}">
+        <input type="hidden" name="scenario" value="increase">
+        <input type="hidden" name="period" value="{{ $period }}">
         @foreach($parameters as $key => $value)
-            @if(!in_array($key, ['scenario','period','name'], true) && is_scalar($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif
+            @if(!in_array($key, ['scenario','period','name'], true) && is_scalar($value))
+                <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+            @endif
         @endforeach
-        <button type="button" class="save-dialog-close" aria-label="Tutup" data-close-save-plan>×</button>
-        <h2 id="save-plan-title">Simpan rencana kenaikan</h2><p>Hasil akan dihitung ulang dari data Excel terbaru saat disimpan.</p>
-        <label>Nama rencana<input name="name" maxlength="120" placeholder="Contoh: Kenaikan tarif 10% mulai Januari" required></label>
-        <div class="save-dialog-actions"><button type="button" class="button outline" data-close-save-plan>Batal</button><button type="submit" class="button primary">Simpan rencana</button></div>
+        <div class="dialog-heading">
+            <div>
+                <h2 id="save-plan-title">Simpan rencana</h2>
+                <p id="save-plan-description">KosKita menghitung ulang hasil saat disimpan. Tarif kamar tetap sama.</p>
+            </div>
+            <button type="button" class="icon-button" aria-label="Tutup" data-close-save-plan>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+        </div>
+        @include('simulations.plan-summary')
+        <label for="save-plan-name">Nama rencana
+            <input id="save-plan-name" name="name" maxlength="120" required autofocus pattern=".*\S.*"
+                   aria-describedby="save-plan-error" placeholder="Contoh: Tarif baru {{ $activeIncreaseText }}">
+            <span class="field-error" id="save-plan-error" role="alert" hidden>Isi nama rencana sebelum menyimpan.</span>
+        </label>
+        <div class="dialog-actions">
+            <button type="button" class="button outline" data-close-save-plan>Batal</button>
+            <button type="submit" class="button primary" data-loading-label="Menyimpan…">Simpan rencana</button>
+        </div>
     </form>
 </dialog>
 <div class="simulation-copy-status" role="status" aria-live="polite" data-copy-status></div>

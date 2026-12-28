@@ -140,7 +140,10 @@ class SimulationController extends Controller
         $result['profit_available']=(bool) $simulationData['profile'];
         $result['assumptions']['source_data_file']=$simulationData['parameter_snapshot']?->filename;
         DB::table('sim_scenarios')->insert(['sim_dataset_id'=>null,'sim_cost_profile_id'=>$this->currentCostProfileVersion() ? DB::table('sim_cost_profiles')->where('version',$this->currentCostProfileVersion())->value('id') : null,'user_id'=>auth()->id(),'name'=>$data['name'],'type'=>'increase','parameters'=>json_encode($data),'results'=>json_encode($result),'created_at'=>now(),'updated_at'=>now()]);
-        return redirect()->route('simulations.index',['scenario'=>$data['scenario']])->with('status','Skenario disimpan.');
+        return redirect()->route('simulations.index', [
+            'scenario' => $data['scenario'],
+            'period' => $data['period'],
+        ])->with('simulation_parameters', $data)->with('status', 'Skenario disimpan.');
     }
 
     public function status(OperationalSimulationData $operational): View

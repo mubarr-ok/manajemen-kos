@@ -43,7 +43,9 @@ class DashboardController extends Controller
             'room_type' => ['nullable', 'in:AC,Non-AC,unassigned'],
             'bathroom' => ['nullable', 'in:Dalam,Luar,unassigned'],
         ]);
-        $period = $filters['period'] ?? now()->format('Y-m');
+        $today = CarbonImmutable::today();
+        $currentPeriod = $today->format('Y-m');
+        $period = $filters['period'] ?? $currentPeriod;
         $previousPeriod = CarbonImmutable::createFromFormat('!Y-m-d', $period.'-01')->subMonth()->format('Y-m');
         $roomType = $filters['room_type'] ?? null;
         $bathroom = $filters['bathroom'] ?? null;
@@ -71,7 +73,7 @@ class DashboardController extends Controller
         $income = $incomeFor($period);
         $lastMonthIncome = $incomeFor($previousPeriod);
         // Follow-ups stay anchored to today even when the analytics period is changed.
-        $activeTenants = Tenant::with(['room', 'payments' => fn ($q) => $q->where('period', now()->format('Y-m'))->where('source', '!=', 'sintetis')])
+        $activeTenants = Tenant::with(['room', 'payments' => fn ($q) => $q->where('period', $currentPeriod)->where('source', '!=', 'sintetis')])
             ->operationallyActive()->when($hasRoomFilter, fn ($query) => $query->whereIn('room_id', $selectedRoomIds))->get();
         $unpaidTenants = $activeTenants->filter(fn ($tenant) => !$tenant->payments->isNotEmpty())->values();
         $periodStart = CarbonImmutable::createFromFormat('!Y-m-d', $period.'-01');
@@ -85,11 +87,11 @@ class DashboardController extends Controller
         $unpaidTotal = (int) $periodUnpaidTenants->sum(fn ($tenant) => $tenant->room?->price ?? 0);
         $dueSoonTenants = collect();
         foreach ($unpaidTenants as $tenant) {
-            if (!$tenant->due_day) continue;
-            $dueDay = min((int) $tenant->due_day, 28);
-            $dueDate = now()->startOfMonth()->day($dueDay);
-            if ($dueDate->lt(now()->startOfDay())) $dueDate = $dueDate->addMonth()->day($dueDay);
-            if ($dueDate->between(now()->startOfDay(), now()->addDays(7)->endOfDay())) {
+            $dueDate = $tenant->dueDateFor($currentPeriod);
+            if (!$dueDate) continue;
+            $tenant->setAttribute('is_overdue', $dueDate->lt($today));
+            if ($tenant->is_overdue) $dueDate = $dueDate->addMonth();
+            if ($dueDate->between($today, $today->addDays(7))) {
                 $tenant->setAttribute('next_due_at', $dueDate);
                 $dueSoonTenants->push($tenant);
             }
@@ -107,13 +109,20 @@ class DashboardController extends Controller
 
         $periodTenants->load(['payments' => fn ($q) => $q->where('period', $period)->where('source', '!=', 'sintetis')]);
         $onTimeCount = $lateCount = 0;
-        $hasMissingDueDay = $periodTenants->contains(fn ($tenant) => !$tenant->due_day);
+        $hasMissingDueDay = false;
         foreach ($periodTenants as $tenant) {
-            if (!$tenant->due_day) continue;
-            $dueDate = $periodStart->day(min((int) $tenant->due_day, 28));
             $payment = $tenant->payments->first();
-            if ($payment && $payment->paid_at->lte($dueDate)) $onTimeCount++;
-            elseif (($payment && $payment->paid_at->gt($dueDate)) || (!$payment && $dueDate->lt(now()))) $lateCount++;
+            $dueDate = $payment ? $payment->due_date : $tenant->dueDateFor($period);
+            if (!$dueDate) {
+                $hasMissingDueDay = true;
+                continue;
+            }
+
+            if ($dueDate->lt($payment?->paid_at ?? $today)) {
+                $lateCount++;
+            } elseif ($payment) {
+                $onTimeCount++;
+            }
         }
         $timelinessTotal = $onTimeCount + $lateCount;
         $onTimePercent = !$hasMissingDueDay && $timelinessTotal ? (int) round($onTimeCount / $timelinessTotal * 100) : null;
