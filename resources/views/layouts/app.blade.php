@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    @include('partials.clarity')
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Dashboard' }} | KosKita</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,7 +31,7 @@
             </nav>
             <div class="topbar-actions">
                 <span class="today">{{ now()->translatedFormat('l, d F Y') }}</span>
-                <span class="signed-in-name">{{ auth()->user()->name }}</span>
+                <span class="signed-in-name" data-clarity-mask="true">{{ auth()->user()->name }}</span>
                 <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Aktifkan mode gelap" title="Ganti tema">
                     <svg class="theme-icon-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
                     <svg class="theme-icon-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
@@ -40,7 +41,7 @@
 
         <aside class="sidebar" id="mobile-sidebar" aria-label="Navigasi utama">
             <div class="mobile-sidebar-heading">
-                <div><b>Menu</b><small class="mobile-sidebar-user">{{ auth()->user()->name }}</small></div>
+                <div><b>Menu</b><small class="mobile-sidebar-user" data-clarity-mask="true">{{ auth()->user()->name }}</small></div>
                 <button class="icon-button" type="button" data-mobile-menu-close aria-label="Tutup menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
             <nav class="side-nav has-nav-indicator" aria-label="Halaman aplikasi">
@@ -76,7 +77,7 @@
             </div>
         </dialog>
 
-        <main class="main-area" id="main-content">
+        <main class="main-area" id="main-content" data-clarity-mask="true">
             <div class="page-wrap">
                 @if(session('success'))
                     <div class="flash success" role="status" aria-live="polite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>{{ session('success') }}</div>
@@ -101,7 +102,7 @@
     </div>
     <div class="sidebar-scrim" data-mobile-menu-scrim aria-hidden="true" hidden></div>
     <div class="delete-undo-snackbar" data-delete-undo role="status" aria-live="polite" aria-atomic="true" hidden>
-        <div class="delete-undo-content">
+        <div class="delete-undo-content" data-clarity-mask="true">
             <span data-delete-undo-message>Penghapusan akan diproses.</span>
             <button type="button" data-delete-undo-button>Urungkan</button>
         </div>
@@ -154,6 +155,7 @@
                     list.style.width = `${rect.width}px`;
                     list.style.top = `${rect.bottom - dialog.getBoundingClientRect().top + 8}px`;
                 } else {
+                    list.dataset.clarityMask = 'true';
                     document.body.append(list);
                     list.style.position = 'fixed';
                     list.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - rect.width - 8))}px`;

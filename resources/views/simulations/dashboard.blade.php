@@ -58,7 +58,7 @@
     <div class="simulation-dashboard-actions simulation-dashboard-actions-top">
         <div class="sim-studio-summary">
             @include('simulations.plan-summary')
-            <p>Kamar dan kontrak dari KosKita · {{ $costSource }} · {{ $parameterSnapshot ? 'Respons penghuni berdasarkan asumsi' : 'Dampak pada jumlah penghuni dianggap nol' }}</p>
+            <p>{{ $result['assumptions']['source'] }} · {{ $costSource }}. Respons penghuni merupakan perkiraan.</p>
         </div>
         <div class="simulation-dashboard-action-buttons">
             <button type="button" class="button outline" data-open-save-plan aria-haspopup="dialog" aria-controls="save-plan-dialog">Simpan rencana</button>
@@ -223,14 +223,14 @@
         </div>
         <div class="sim-kpi-value-row">
             <strong>Rp {{ number_format($avgNewRent, 0, ',', '.') }}<span class="sim-kpi-unit"> /bln</span></strong>
-            @if($competitorMedian)
+            @if($competitorMedian && !isset($readiness['synthetic']['competitors']))
                 <span class="sim-delta {{ $avgNewRent > $competitorMedian ? 'is-warn' : 'is-up' }}">
                     {{ $avgNewRent > $competitorMedian ? 'Di atas' : 'Bersaing' }}
                 </span>
             @endif
         </div>
         <div class="sim-kpi-foot">
-            <small>@if($competitorMedian) Median sekitar: Rp {{ number_format($competitorMedian, 0, ',', '.') }} @else Belum ada harga pembanding @endif</small>
+            <small>@if($competitorMedian) {{ isset($readiness['synthetic']['competitors']) ? 'Pembanding sintetis' : 'Median sekitar' }} Rp {{ number_format($competitorMedian, 0, ',', '.') }} @else Belum ada harga pembanding @endif</small>
         </div>
     </article>
 </section>
@@ -265,7 +265,7 @@
         <header class="simulation-dashboard-panel-heading"><div><h2 id="simulation-tenants-title">Penghuni terdampak terdekat</h2><p>Tarif baru mengikuti bulan efektif dan jadwal kontrak.</p></div></header>
         <div class="simulation-nearby-tenants">
             @forelse($nearestTenants as $tenant)
-                <article><span class="nearby-room-number">{{ $tenant['room_id'] }}</span><div><strong>{{ $tenant['tenant_id'] }}</strong><small>{{ $currentMode === 'renewal' ? 'Tarif baru saat kontrak berakhir' : 'Tarif baru berlaku mulai '.$tenant['effective_month'] }}</small></div><b>Rp {{ number_format($tenant['new_rent'], 0, ',', '.') }}</b></article>
+                <article><span class="nearby-room-number">{{ $tenant['room_id'] }}</span><div><strong>{{ $tenant['tenant_id'] }}</strong><small>{{ $tenant['synthetic'] ? 'Kontrak sintetis' : ($currentMode === 'renewal' ? ($tenant['estimated_end'] ? 'Perkiraan perpanjangan '.$tenant['effective_month'] : 'Tarif baru saat kontrak berakhir') : 'Tarif baru berlaku mulai '.$tenant['effective_month']) }}</small></div><b>Rp {{ number_format($tenant['new_rent'], 0, ',', '.') }}</b></article>
             @empty
                 <p class="simulation-empty-state">
                     @if($currentMode === 'renewal')

@@ -39,7 +39,7 @@
                     <h2 id="readiness-groups-title">Data yang dipakai</h2>
                     <span class="status {{ $confidenceBadge }}"><i></i>Keandalan perkiraan: {{ $readiness['confidence'] }}</span>
                 </div>
-                <p>{{ $readiness['months'] }} bulan baseline · {{ $readiness['contract_count'] }} catatan kontrak valid. Jumlah ini mencakup riwayat kontrak, bukan jumlah penghuni aktif. Respons penghuni tetap berupa asumsi.</p>
+                <p>{{ $readiness['months'] }} bulan baseline · {{ $readiness['contract_count'] }} kontrak dalam perhitungan. Jumlah ini mencakup riwayat kontrak, bukan jumlah penghuni aktif. Respons penghuni tetap berupa asumsi.</p>
             </div>
         </div>
 
@@ -96,7 +96,9 @@
                 <h2 id="cost-profile-title">Rincian biaya bulanan</h2>
                 <p>Profil biaya manual berlaku mulai tanggal yang dipilih. Sebelum itu, KosKita memakai asumsi biaya Excel jika tersedia. Perhitungan memakai jumlah kamar terisi di KosKita.</p>
             </div>
-            @if($profile)
+            @if(isset($readiness['synthetic']['costs']))
+                <span class="assumption-label">Memakai biaya sintetis</span>
+            @elseif($profile)
                 <span class="assumption-label">{{ $data['cost_source'] }} · {{ \Carbon\Carbon::parse($profile->effective_at)->translatedFormat('d M Y') }}</span>
             @endif
         </div>

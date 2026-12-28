@@ -190,7 +190,7 @@ Halaman **Simulasi kenaikan tarif sewa** menampilkan satu jenis simulasi. Kepala
 | Rincian | Gunakan garis cokelat putus-putus untuk tarif tetap dan garis lime utuh untuk tarif baru. Sediakan legenda, tabel **Lihat angka grafik**, dan maksimal empat penghuni terdampak terdekat. |
 | Riwayat | Tempatkan **Skenario tersimpan** setelah bagian pengaturan lanjutan jika sudah ada rencana. Beri jarak antarbagian dan sediakan aksi buka, bandingkan hingga tiga skenario, serta ekspor CSV/XLSX. |
 
-**Identitas sumber.** Ringkasan menyebut kamar dan kontrak KosKita, sumber biaya, serta status asumsi respons. Halaman **Data dan asumsi simulasi** menampilkan cakupan kontrak, tanggal akhir yang belum lengkap, dan berkas pembanding serta respons yang digunakan. Lihat [aturan sumber perhitungan](PRD.md#sumber-perhitungan).
+**Identitas sumber.** Ringkasan menyebutkan sumber biaya dan bagian yang memakai asumsi sintetis. Halaman **Data dan asumsi simulasi** menampilkan sumber per kelompok dan memberi label **Asumsi** pada nilai perkiraan. Tandai jadwal perpanjangan yang diperkirakan dan bedakan harga pembanding sintetis dari median sekitar. Lihat [aturan sumber perhitungan](PRD.md#sumber-perhitungan).
 
 **Tata letak responsif.** Pada lebar hingga 1180 px, kartu hasil membentuk dua kolom. Pada 960 px ke bawah, tiga kelompok pengaturan ditumpuk. Pada 540 px ke bawah, kartu hasil menjadi satu kolom. Pada 420 px ke bawah, tombol simpan dan salin pesan tersusun vertikal. Jika grafik lebih lebar dari layar, hanya area grafik yang bergulir mendatar.
 

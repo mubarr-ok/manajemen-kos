@@ -34,7 +34,7 @@ KosKita membantu pemilik kos melihat kondisi operasional harian tanpa berpindah-
 | **Data kamar** | Tambah dan ubah kamar, filter berdasarkan tipe/ketersediaan, buka detail penghuni dan pembayaran, serta hapus kamar kosong. |
 | **Penghuni kos** | Kelola data penghuni dan kontrak. Menandai penghuni pindah mempertahankan riwayatnya. |
 | **Pembayaran** | Catat nominal secara manual, cari dan filter riwayat, urutkan catatan, atau impor transaksi melalui tombol di halaman Pembayaran. |
-| **Simulasi** | Uji kenaikan tarif berdasarkan kamar dan kontrak operasional. Simpan rencana, bandingkan hingga tiga skenario, lalu ekspor CSV atau XLSX. |
+| **Simulasi** | Uji kenaikan tarif dengan data operasional dan asumsi sintetis untuk isian yang belum tersedia. Simpan rencana, bandingkan hingga tiga skenario, lalu ekspor CSV atau XLSX. |
 | **Data kos pembanding** | Unggah CSV atau XLSX. Bandingkan tarif akhir dengan median harga kos di sumber data aktif. |
 | **Akses pemilik** | Masuk melalui `/masuk`. Pengelola membuat akun lewat Artisan. Semua pemilik mengakses data kos yang sama. |
 
@@ -101,14 +101,17 @@ Untuk memperbarui data warehouse secara manual, jalankan `php artisan dw:refresh
 
 ## Simulasi kenaikan tarif
 
-Buka **Dashboard → Simulasikan kenaikan tarif**. Periksa **Data dan asumsi simulasi** untuk melihat cakupan riwayat dan sumber setiap komponen.
+Buka **Dashboard → Simulasikan kenaikan tarif**. Periksa baris **Sumber** di bawah ringkasan pengaturan sebelum membandingkan dua hasil.
 
-| Komponen | Data yang dipakai untuk menghitung |
+| Sumber yang muncul | Data yang dipakai untuk menghitung |
 |---|---|
-| Kamar dan penghuni | Data operasional KosKita. Proyeksi dimulai dari kamar berpenghuni aktif. Riwayat kontrak aplikasi digunakan untuk menghitung keterisian, durasi, perpanjangan, penghuni baru, dan jeda kosong. Data sintetis dan kontrak anonim dari impor Excel dikecualikan. |
-| Tarif | Tarif kontrak berlaku selama masa sewa. Jika tarif kontrak dan tarif penghuni kosong, KosKita memakai harga kamar. Pada mode **Saat perpanjangan**, hanya kontrak dengan tanggal akhir dalam rentang proyeksi yang menerima tarif baru. |
-| Biaya | Profil manual yang sudah berlaku diutamakan. Jika belum ada, KosKita memakai pasangan biaya tetap dan biaya per kamar terbaru yang sudah berlaku dari Excel, lalu profil impor lama jika tersedia. Satu profil berlaku untuk seluruh periode analisis. Biaya variabel dihitung ulang menurut jumlah kamar AC dan Non-AC yang terisi di KosKita. |
-| Pembanding dan respons | KosKita memilih impor terbaru untuk masing-masing lembar. Harga penawaran dipakai untuk menghitung median. Respons penghuni terhadap kenaikan tarif merupakan asumsi. |
+| **Data operasional KosKita** | Jumlah kamar, tarif, dan riwayat kontrak mengikuti aplikasi. Penghuni tanpa catatan kontrak terpisah tetap dihitung. |
+| **Hunian dan tarif** | Proyeksi memakai penghuni aktif. Kontrak anonim dari impor yang sudah selesai hanya melengkapi riwayat sebelum catatan operasional pertama tiap kamar. Tarif mengikuti kontrak, lalu tarif penghuni, lalu harga kamar. |
+| **Biaya** | Profil manual yang sudah berlaku diutamakan. Berikutnya, KosKita memakai pasangan biaya tetap dan variabel terbaru yang sudah berlaku dari Excel, lalu profil impor. Biaya variabel mengikuti jumlah kamar AC dan Non-AC yang terisi. |
+| **Asumsi sintetis** | KosKita melengkapi isian yang kosong, termasuk jadwal perpanjangan, biaya dan respons kenaikan tarif. Nilai nol yang sengaja diisi tetap berlaku. |
+| **Data sintetis untuk kamar dan kontrak** | Jika aplikasi belum punya kamar, simulasi menggunakan kamar dan kontrak dari berkas simulasi atau data sintetis bawaan. |
+
+Buka **Data dan asumsi simulasi** untuk melihat sumber tiap kelompok data. Perhitungan tidak menambahkan kamar, penghuni, atau pembayaran ke database operasional. [Rincian asumsi](docs/SIMULASI-MODEL.md#sumber-data) menjelaskan nilai cadangan yang digunakan.
 
 Pilih kenaikan dalam persen atau rupiah, lama proyeksi, waktu penerapan, dan reaksi penghuni. Gunakan **Perbarui hasil** setelah mengetik angka sendiri. **Simpan rencana** menampilkan ringkasan pilihan dan meminta nama sepanjang 1–120 karakter. Saat menyimpan, aplikasi menghitung ulang dengan data terbaru dan mempertahankan pengaturan pada halaman hasil. Tarif kamar dan tagihan penghuni tidak berubah. **Salin Pesan WhatsApp** hanya menyalin draf.
 
@@ -127,16 +130,16 @@ Jika validasi berhasil dan tujuan Anda adalah database lokal, jalankan perintah 
 php artisan simulasi:import "$FILE" --source=whatif
 ```
 
-[Pengimpor](app/Services/Simulasi/ImportDataset.php) memerlukan tujuh lembar kerja dengan kolom yang sesuai. Gunakan `Kamar`, `Kontrak_Penghuni`, `Biaya_Tetap`, `Biaya_Variabel`, `Kompetitor_3km`, `Param_Skenario`, dan `Asumsi`. Perintah menyimpan salinan di `sim_datasets` dan `sim_records`. Impor berulang dengan sumber dan isi berkas identik dilewati secara bawaan. Impor `whatif` menyediakan asumsi biaya, respons, dan pembanding. Lembar kamar dan kontrak tetap disimpan untuk arsip dan tidak mengganti data operasional.
+[Pengimpor](app/Services/Simulasi/ImportDataset.php) memerlukan tujuh lembar kerja dengan kolom yang sesuai. Gunakan `Kamar`, `Kontrak_Penghuni`, `Biaya_Tetap`, `Biaya_Variabel`, `Kompetitor_3km`, `Param_Skenario`, dan `Asumsi`. Perintah menyimpan salinan di `sim_datasets` dan `sim_records`. Impor berulang dengan sumber dan isi berkas identik dilewati secara bawaan. Berkas `whatif` menyediakan asumsi dan data pelengkap tanpa menimpa kamar atau kontrak operasional.
 
-> **Jika hasil berbeda antara localhost dan Vercel**, cocokkan kamar, kontrak aktif, profil biaya, sumber pembanding dan respons, bulan mulai, periode riwayat, dan pengaturan lanjutan. Tanpa titik respons yang valid di `Param_Skenario`, perhitungan memakai perubahan nol untuk perpanjangan dan masuknya penghuni baru, termasuk saat memilih **Sensitif**.
+> **Jika hasil berbeda antara localhost dan Vercel**, cocokkan data operasional, profil biaya, berkas impor, bulan mulai, periode riwayat, dan pilihan simulasi. Isian kosong di tabel respons menggunakan kurva sintetis bawaan.
 
 ### Impor lain
 
 | Tujuan | Cara dan dampak |
 |---|---|
 | Melengkapi data operasional | `php artisan kos:import-baseline "/lokasi/dataset-kos.xlsx"` dapat **menulis ke data operasional**. Perintah ini menambah kamar dan melengkapi atribut kosong, melewati kontrak masa depan atau yang bertabrakan, serta mengisi biaya jika belum ada profil. |
-| Mengunggah pembanding harga | Di **Simulasi → Data, pengaturan lanjutan, dan rincian hitung → Data kos pembanding**, gunakan CSV atau lembar `Kompetitor_3km` dalam XLSX. Kolom wajib meliputi `nama_kos`, `harga_bulanan`, dan `ada_ac`. Kolom `jarak_km` opsional. Unggahan yang lebih baru mengganti acuan harga pembanding. |
+| Mengunggah pembanding harga | Di **Simulasi → Data, pengaturan lanjutan, dan rincian hitung → Data kos pembanding**, gunakan CSV atau lembar `Kompetitor_3km` dalam XLSX. Kolom wajib meliputi `nama_kos`, `harga_bulanan`, dan `ada_ac`. Kolom `jarak_km` opsional. Unggahan khusus pembanding mendapat prioritas atas pembanding dalam `whatif`. |
 | Mengimpor transaksi | Di **Pembayaran → Impor pembayaran**, unggah CSV/XLSX hingga 5 MB dan 2.000 baris, tinjau hasil validasi, lalu konfirmasi atau batalkan. Maksimal 10 unggahan menunggu pemeriksaan per pemilik. Unggah dan konfirmasi masing-masing dibatasi tiga permintaan per menit. |
 
 Riwayat impor pembayaran hanya mencatat unggahan dari alur pembayaran. Seeder dan impor simulasi tidak membuat entri di `import_batches` atau `import_rows`.

@@ -68,13 +68,16 @@ Pemilik membuka **Simulasikan kenaikan tarif** dari dashboard. Tujuannya adalah 
 
 | Kondisi | Aturan |
 |---|---|
-| Kamar, tarif, kontrak, dan riwayat | Gunakan kamar dan penghuni operasional serta riwayat kontrak aplikasi. Abaikan data sintetis dan kontrak anonim dari Excel. Tarif kontrak didahulukan, kemudian tarif penghuni dan harga kamar. |
-| Keterisian awal | Hitung kamar dengan penghuni aktif. Riwayat hunian tetap dipakai untuk analisis historis meskipun seluruh kamar kini kosong. |
-| Biaya | Dahulukan profil manual yang sudah berlaku, lalu asumsi biaya terbaru dari `whatif`, lalu profil impor yang sudah berlaku. Gunakan tarif per kamar dengan keterisian operasional. |
-| Harga pembanding dan respons | Pilih impor terbaru yang memuat masing-masing lembar. Tandai respons sebagai asumsi. |
-| Tidak ada titik respons yang valid | Model memakai perubahan nol untuk perpanjangan kontrak dan penerimaan penghuni baru. Pilihan **Sensitif** saja tidak cukup untuk menghasilkan penurunan keterisian. |
+| Ada data operasional | Utamakan kamar, tarif, penghuni, kontrak dan profil biaya yang berlaku. Pertahankan setiap isian valid, termasuk biaya nol. |
+| Keterisian awal | Hitung satu kontrak aktif per kamar. Kontrak impor anonim yang sudah berakhir hanya melengkapi riwayat sebelum catatan operasional pertama di kamar tersebut. |
+| Tarif | Dahulukan tarif kontrak, lalu tarif penghuni dan harga kamar. |
+| Biaya | Dahulukan profil manual yang sudah berlaku, lalu pasangan biaya tetap dan variabel terbaru yang sudah berlaku dari workbook, kemudian profil impor. Hitung ulang biaya variabel sesuai jumlah kamar terisi per tipe. |
+| Ada isian kosong | Gunakan data yang dapat diturunkan dari catatan terkait, lalu asumsi sintetis untuk kekurangannya. Tandai sumber dan tanggal perpanjangan yang diperkirakan. |
+| Belum ada catatan penghuni maupun kontrak | Gunakan kontrak sintetis untuk simulasi saja. Jangan menambahkan kontrak fiktif pada kamar kosong jika sudah ada riwayat operasional. |
+| Belum ada kamar | Gunakan kamar dan kontrak dari satu salinan `whatif` atau `sintetis`. Jika tidak tersedia, gunakan data sintetis bawaan. |
+| Pembanding atau respons belum lengkap | Prioritaskan unggahan khusus, lalu data dari berkas simulasi. Tandai asumsi sintetis. Jangan menyebut harga ilustrasi sebagai median pasar. |
 
-Halaman **Data dan asumsi simulasi**, perhitungan, dan penyimpanan rencana memakai sumber yang sama. Perubahan data operasional berlaku saat simulasi dihitung ulang. Riwayat hasil dan salinan impor tetap tersimpan.
+Halaman **Data dan asumsi simulasi**, perhitungan dan penyimpanan rencana menggunakan aturan sumber yang sama. Simpan keterangan sumber bersama hasil. Asumsi sintetis tidak boleh mengubah data operasional.
 
 #### Menghitung dan membaca hasil
 
@@ -142,7 +145,7 @@ Sebelum aplikasi dibuka dari internet, lingkungan produksi harus menggunakan HTT
 - Aplikasi menolak pembayaran kedua untuk penghuni dan periode yang sama.
 - Pembayaran dengan nominal berbeda dari tarif menampilkan peringatan.
 - Aksi hapus/pindah menyediakan waktu undo lima detik sebelum request dikirim.
-- Dengan atau tanpa `whatif`, kamar dan kontrak tetap berasal dari KosKita. Halaman data menampilkan asal biaya, harga pembanding, dan asumsi respons. Impor ulang berkas identik dengan sumber yang sama tidak menggandakan baris.
+- Ringkasan dan halaman asumsi menunjukkan sumber yang dipakai, termasuk bagian sintetis. Impor ulang berkas identik dengan sumber yang sama tidak menggandakan baris.
 - Dengan versi perhitungan, isi salinan, periode, bulan mulai, dan parameter yang sama, hasil tiap bulan di lokal dan cloud harus identik.
 - Dialog **Simpan rencana** menolak nama kosong. Pembatalan tidak menambah skenario. Satu konfirmasi valid menambahkan satu rencana dengan pengaturan yang dipilih dan mempertahankan pengaturan itu setelah pengalihan.
 - Menghitung atau menyimpan rencana tidak mengubah tarif dan transaksi operasional. Menyalin draf tidak mengirim pesan.

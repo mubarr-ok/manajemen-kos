@@ -123,12 +123,12 @@
     <section class="panel simulation-panel simulation-baseline" aria-labelledby="baseline-title">
         <div class="panel-heading">
             <div>
-                <h2 id="baseline-title">Ringkasan {{ $period }} bulan terakhir</h2>
-                <p>Riwayat hunian dan tarif kontrak dari KosKita · {{ $costSource }}.</p>
+                <h2 id="baseline-title">Ringkasan {{ $baseline['months'] }} bulan terakhir</h2>
+                <p>Riwayat hunian dan tarif kontrak · {{ $costSource }}.</p>
             </div>
             <form method="GET" action="{{ route('simulations.index') }}" class="baseline-period" data-auto-submit-form>
                 <input type="hidden" name="scenario" value="{{ $scenario }}">
-                <span class="baseline-source-chip">Data operasional KosKita</span>
+                <span class="baseline-source-chip">{{ $readiness['synthetic'] ? 'Memakai asumsi sintetis' : 'Data operasional KosKita' }}</span>
                 <label id="baseline-period-label" class="baseline-period-control">
                     <span>Periode</span>
                     <div class="select-menu" data-select-menu>
@@ -339,7 +339,7 @@
                 </label>
                 @if($priceResponseRows->isNotEmpty())
                     <details class="span-two simulation-assumptions price-response-details" open>
-                        <summary>Perkiraan pengaruh kenaikan tarif · {{ $parameterSnapshot->filename ?? 'file yang diunggah' }}</summary>
+                        <summary>Perkiraan pengaruh kenaikan tarif · {{ $parameterSnapshot->filename ?? 'asumsi sintetis bawaan' }}</summary>
                         <p class="simulation-disclaimer">Angka ini adalah perkiraan, bukan catatan perilaku penghuni kos Anda. Perubahan perpanjangan kontrak ditulis dalam poin persentase; perubahan penghuni baru menunjukkan persentase perubahan jumlah orang per bulan.</p>
                         <div class="table-scroll">
                             <table class="sim-compare-table">
@@ -661,6 +661,7 @@
                         <div>
                             <dt>{{ match ($key) {
                                     'source' => 'Sumber data',
+                                    'synthetic' => 'Asumsi sintetis',
                                     'cost_source' => 'Sumber biaya',
                                     'cost_file' => 'Berkas biaya',
                                     'competitor_file' => 'Berkas pembanding',
@@ -668,7 +669,9 @@
                                     default => ucfirst(str_replace('_', ' ', (string) $key)),
                                 } }}</dt>
                             <dd>
-                                @if(is_array($value))
+                                @if($key === 'synthetic')
+                                    {{ implode(', ', $value) ?: 'Tidak ada' }}
+                                @elseif(is_array($value))
                                     {{ json_encode($value, JSON_UNESCAPED_UNICODE) }}
                                 @elseif(is_bool($value))
                                     {{ $value ? 'Ya' : 'Tidak' }}

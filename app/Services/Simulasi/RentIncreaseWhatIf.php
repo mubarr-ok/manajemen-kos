@@ -202,6 +202,7 @@ class RentIncreaseWhatIf
                 : $current * (1 + $increase);
             $affected[] = ['tenant_id' => $data['nama_penghuni'] ?? $data['id_penghuni'] ?? '—', 'room_id' => $room['nama'] ?? $room['name'] ?? $roomId, 'rent' => $current,
                 'new_rent' => (int) $this->roundRent($newRent, (int) ($input['rounding'] ?? 0)),
+                'synthetic' => $data['synthetic'] ?? false, 'estimated_end' => $data['estimated_end'] ?? false,
                 'contract_ends' => $end === '9999-12-31' ? 'Belum ditentukan' : $end, 'effective_month' => $applyMonth];
         }
         return $affected;

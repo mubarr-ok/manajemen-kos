@@ -81,7 +81,7 @@ class SimulationEngine
             'contract_durations'=>$durations,'contract_duration_distribution'=>$durationHistogram,'average_contract_months'=>$durations ? array_sum($durations)/count($durations) : null,
             'average_vacancy_gap_days'=>$gaps ? array_sum($gaps)/count($gaps) : null,
             'seasonal_renewal'=>array_map(fn($v)=>$v['due']?$v['renewed']/$v['due']:null,$renewalByMonth),
-            'warnings'=>$count < 12 ? ['Data historis kurang dari 12 bulan; respons penghuni menggunakan parameter bawaan.'] : [],
+            'warnings'=>$count < 12 ? ['Periode perhitungan mencakup kurang dari 12 bulan.'] : [],
         ];
     }
 

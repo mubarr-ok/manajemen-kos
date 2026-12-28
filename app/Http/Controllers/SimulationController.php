@@ -143,7 +143,8 @@ class SimulationController extends Controller
     {
         $result = $whatIf->calculate($baseline, $data['records'], $parameters);
         $result['profit_available'] = (bool) $data['profile'];
-        $result['assumptions']['source'] = 'Kamar dan kontrak operasional KosKita';
+        $result['assumptions']['source'] = $data['source_label'];
+        $result['assumptions']['synthetic'] = $data['synthetic'];
         $result['assumptions']['cost_source'] = $data['cost_source'];
         $result['assumptions']['cost_file'] = $data['profile']->filename ?? null;
         $result['assumptions']['competitor_file'] = $data['competitor_snapshot']?->filename;
@@ -237,10 +238,16 @@ class SimulationController extends Controller
         $rooms = collect($data['records']['Kamar'] ?? []);
         $contracts = collect($data['records']['Kontrak_Penghuni'] ?? [])->map(fn ($row) => $row['data'] ?? $row);
         $validContracts = $contracts->filter(fn ($contract) => !empty($contract['id_kamar']) && !empty($contract['tgl_mulai']) && !empty($contract['tgl_selesai']))->count();
-        $missingEnds = $contracts->filter(fn ($contract) => $contract['aktif'] && $contract['tgl_selesai'] === '9999-12-31')->count();
-        $roomComplete = $rooms->filter(fn ($row) => !empty(($row['data'] ?? $row)['tipe']))->count();
+        $roomComplete = $rooms->reject(fn ($row) => $row['data']['estimated_type'] ?? false)->count();
         $months = (int) ($data['history_months'] ?? 0);
-        $profile = (bool) ($data['profile'] ?? null);
+        $profile = $data['profile'];
+        $synthetic = $data['synthetic'];
+        $estimatedEnds = $contracts->where('estimated_end', true)->count();
+        $contractSource = match ($synthetic['contracts'] ?? null) {
+            'kontrak' => 'Data sintetis',
+            'jadwal perpanjangan' => 'KosKita dan jadwal sintetis',
+            default => 'Data operasional KosKita',
+        };
         $responsePoints = collect($data['records']['Param_Skenario'] ?? [])
             ->filter(fn ($row) => is_numeric(($row['data'] ?? $row)['cells'][0] ?? null))->count();
         $roomCount = $rooms->count();
@@ -251,60 +258,70 @@ class SimulationController extends Controller
                 'ready' => $roomTypesReady,
                 'partial' => $roomComplete > 0,
                 'detail' => $roomComplete.' dari '.$roomCount.' kamar memiliki tipe AC atau Non-AC.',
-                'source' => 'Data operasional KosKita',
+                'source' => match ($synthetic['rooms'] ?? null) {
+                    'kamar' => 'Data sintetis',
+                    'tipe kamar' => 'KosKita dan tipe sintetis',
+                    default => 'Data operasional KosKita',
+                },
+                'assumption' => isset($synthetic['rooms']),
             ],
             [
                 'label' => 'Cakupan baseline bulanan',
                 'ready' => $months >= 12,
                 'partial' => $months > 0,
                 'detail' => $months.' bulan tersedia untuk menghitung kondisi awal.',
-                'source' => 'Data operasional KosKita',
+                'source' => $contractSource,
+                'assumption' => ($synthetic['contracts'] ?? null) === 'kontrak',
             ],
             [
                 'label' => 'Data kontrak',
-                'ready' => $validContracts > 0 && $validContracts === $contracts->count() && !$missingEnds,
+                'ready' => $validContracts > 0 && $validContracts === $contracts->count(),
                 'partial' => $validContracts > 0,
-                'detail' => $validContracts.' dari '.$contracts->count().' catatan kontrak memiliki kamar dan tanggal mulai.'
-                    .($missingEnds ? ' Ada '.$missingEnds.' kontrak aktif tanpa tanggal akhir.' : ''),
-                'source' => 'Data operasional KosKita',
-            ],
-            [
-                'label' => 'Harga kos pembanding',
-                'ready' => (bool) $data['competitor_snapshot'],
-                'partial' => false,
-                'detail' => count($data['records']['Kompetitor_3km']).' harga penawaran. '.($data['competitor_snapshot']?->filename ?? ''),
-                'source' => $data['competitor_snapshot'] ? 'Impor kompetitor' : 'Belum ada',
+                'detail' => $validContracts.' dari '.$contracts->count().' catatan kontrak dapat dihitung.'
+                    .($estimatedEnds ? " Ada $estimatedEnds kontrak aktif tanpa tanggal akhir. Jadwal perpanjangan diperkirakan dari durasi sewa atau asumsi 12 bulan." : ''),
+                'source' => $contractSource,
+                'assumption' => isset($synthetic['contracts']),
             ],
             [
                 'label' => 'Respons penghuni',
                 'ready' => false,
                 'partial' => $responsePoints > 0,
                 'assumption' => true,
-                'detail' => $responsePoints
-                    ? $responsePoints.' tingkat respons dari '.$data['parameter_snapshot']->filename.'.'
-                    : 'Belum ada parameter. Dampak pada perpanjangan dan penghuni baru dianggap nol.',
-                'source' => $responsePoints ? 'Asumsi dari file simulasi' : 'Asumsi bawaan',
+                'detail' => $responsePoints.' tingkat kenaikan tarif digunakan untuk memperkirakan perubahan jumlah penghuni.',
+                'source' => (isset($synthetic['response']) ? 'Asumsi sintetis' : 'Asumsi impor')
+                    .($data['parameter_snapshot'] ? ' · '.$data['parameter_snapshot']->filename : ''),
             ],
             [
                 'label' => 'Rincian biaya',
-                'ready' => $profile,
-                'partial' => false,
-                'detail' => $profile
-                    ? ($data['profile']->filename ?? 'Versi '.$data['profile']->version).' · '.Carbon::parse($data['profile']->effective_at)->translatedFormat('d M Y').'.'
-                    : 'Belum diisi; hasil laba dan titik impas belum dapat dihitung.',
-                'source' => $data['cost_source'],
-                'assumption' => $profile && $data['profile']->source !== 'input_manual',
+                'ready' => true,
+                'assumption' => $profile->source !== 'input_manual' || isset($synthetic['costs']),
+                'detail' => $profile->effective_at
+                    ? ($profile->filename ?? 'Versi '.$profile->version).' · berlaku sejak '.Carbon::parse($profile->effective_at)->translatedFormat('d M Y').'.'
+                        .($profile->estimated ? ' Estimasi untuk '.implode(', ', $profile->estimated).'.' : '')
+                    : 'Biaya tetap dan biaya per kamar memakai asumsi hingga Anda menyimpan rincian biaya.',
+                'source' => $data['cost_source'].($profile->source !== 'sintetis' && $profile->estimated ? ' dan data sintetis' : ''),
+            ],
+            [
+                'label' => 'Harga pembanding',
+                'ready' => true,
+                'assumption' => isset($synthetic['competitors']),
+                'detail' => isset($synthetic['competitors'])
+                    ? 'Harga ilustrasi untuk simulasi. Unggah data kos sekitar untuk membandingkan tarif pasar.'
+                    : count($data['records']['Kompetitor_3km']).' tarif kos pembanding.',
+                'source' => $data['competitor_snapshot']->filename ?? 'Data sintetis',
             ],
         ];
 
-        $confidence = $roomTypesReady && $months >= 12 && $validContracts > 0 && $profile ? 'Sedang' : 'Rendah';
+        $confidence = $roomTypesReady && $months >= 12 && $validContracts > 0
+            && !array_intersect_key($synthetic, array_flip(['rooms', 'contracts', 'costs'])) ? 'Sedang' : 'Rendah';
         $gaps = [];
         if (!$roomCount) $gaps[] = 'Tambahkan data kamar untuk menghitung kapasitas kos.';
-        elseif (!$roomTypesReady) $gaps[] = 'Lengkapi tipe AC atau Non-AC pada data kamar.';
         if ($months < 6) $gaps[] = 'Cakupan baseline kurang dari enam bulan.';
         if ($validContracts === 0) $gaps[] = 'Lengkapi tanggal mulai dan akhir pada data kontrak agar dampak saat perpanjangan dapat dihitung.';
-        if ($missingEnds) $gaps[] = 'Lengkapi tanggal akhir kontrak agar tarif baru bisa diterapkan saat perpanjangan.';
-        if (!$profile) $gaps[] = 'Isi rincian biaya agar perubahan laba dan titik impas dapat dihitung.';
+        if (isset($synthetic['rooms'])) $gaps[] = 'Lengkapi data kamar. Jika tipe belum diisi, simulasi mengasumsikan Non-AC.';
+        if (($synthetic['contracts'] ?? null) === 'kontrak') $gaps[] = 'Masukkan kontrak penghuni untuk mengganti kontrak sintetis.';
+        if ($estimatedEnds) $gaps[] = 'Lengkapi tanggal akhir pada '.$estimatedEnds.' kontrak agar jadwal perpanjangan lebih akurat.';
+        if (isset($synthetic['costs'])) $gaps[] = 'Periksa dan simpan rincian biaya untuk mengganti asumsi sintetis.';
 
         foreach ($groups as &$group) {
             $group['status'] = ($group['assumption'] ?? false)
@@ -315,6 +332,7 @@ class SimulationController extends Controller
 
         return [
             'groups' => $groups,
+            'synthetic' => $synthetic,
             'confidence' => $confidence,
             'contract_count' => $validContracts,
             'months' => $months,
