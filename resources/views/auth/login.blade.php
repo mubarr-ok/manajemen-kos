@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    @include('partials.clarity')
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Masuk | KosKita</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -58,7 +59,7 @@
                     <p class="login-aside-note">Hanya pemilik terdaftar yang dapat mengakses data operasional.</p>
                 </aside>
 
-                <section class="panel login-panel" id="login-form-panel" aria-labelledby="login-title">
+                <section class="panel login-panel" id="login-form-panel" aria-labelledby="login-title" data-clarity-mask="true">
                     <div class="login-panel-head">
                         <h1 id="login-title">Masuk ke KosKita</h1>
                         <p>Gunakan akun pemilik untuk mengelola data kos Anda.</p>

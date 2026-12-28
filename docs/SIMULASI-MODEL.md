@@ -2,11 +2,19 @@
 
 ## Sumber data
 
-Baseline membaca data kamar (`rooms`), penghuni dan tarif kontrak (`tenants`, `tenant_contracts`), serta satu profil biaya aktif dari `sim_cost_profiles`. Workbook sintetis hanya digunakan sebagai fixture pengujian dan tidak dipilih di halaman simulasi. Perhitungan tidak menulis ke data kamar, penghuni, atau pembayaran.
+KosKita memakai kamar, penghuni, dan kontrak operasional. Riwayat dimulai dari kontrak paling awal, maksimal 24 bulan. Jika penghuni belum memiliki baris kontrak, simulasi membaca data sewanya dari `tenants` dan memakai tarif kamar bila tarif sewa kosong. Penghuni yang sudah pindah tetap masuk riwayat, tetapi dikeluarkan dari proyeksi.
 
-Data lama yang belum memiliki riwayat kontrak tetap dibaca dari baris penghuni saat ini. Tarif awal diambil dari tarif kamar jika tarif kontrak penghuni belum tercatat. Ini ditampilkan sebagai celah data dan dapat menurunkan tingkat keyakinan.
+| Data yang belum tersedia | Asumsi untuk simulasi |
+|---|---|
+| Tipe kamar | Non-AC untuk perhitungan biaya. |
+| Tanggal akhir kontrak | Siklus perpanjangan mengikuti durasi yang tercatat atau 12 bulan jika durasi juga kosong. |
+| Semua kamar | Gunakan kamar aktif dan kontrak dari satu berkas simulasi. Jika berkas tidak tersedia, gunakan 20 kamar bawaan. |
+| Seluruh riwayat kontrak | Gunakan asumsi 75% kamar terisi, dibulatkan ke kamar terdekat, dengan durasi 12 bulan. |
+| Komponen biaya | Gunakan komponen dari lembar biaya sintetis atau nilai bawaan. Profil biaya aktif tetap diutamakan, termasuk nilai nol. |
+| Respons kenaikan tarif | Lengkapi sel kosong dari kurva sintetis untuk kenaikan 0%, 3%, 5%, 7,5%, 10%, 15%, dan 20%. |
+| Harga pembanding | Gunakan pembanding sintetis Rp1.300.000 jika belum ada harga yang dapat dibaca. |
 
-Profil biaya berisi biaya tetap per bulan dan biaya variabel per kamar terisi AC/Non-AC. Menyimpan perubahan membuat versi baru. Skenario menyimpan hasil, parameter, sumber, pengguna, serta versi profil biaya untuk penelusuran.
+[Nilai sintetis bawaan](../app/Services/Simulasi/SyntheticSimulationData.php) dipakai saat menghitung. Simulasi tidak menulis data ini ke kamar, penghuni, kontrak, atau pembayaran. Menyimpan rincian biaya secara manual membuat versi profil baru. Rencana menyimpan sumber dan hasil saat disimpan.
 
 ## Perhitungan
 
@@ -14,13 +22,13 @@ Profil biaya berisi biaya tetap per bulan dan biaya variabel per kamar terisi AC
 - Tarif bulanan adalah jumlah tarif kontrak yang berjalan. Biaya tetap berasal dari profil aktif. Biaya variabel dihitung menurut jumlah kamar AC dan Non-AC yang terisi.
 - Laba operasional = pendapatan kontrak − biaya tetap − biaya variabel; margin = laba ÷ pendapatan.
 - Titik impas okupansi = biaya tetap ÷ (tarif rata-rata − biaya variabel rata-rata per kamar) ÷ jumlah kamar.
-- Perubahan tarif dikenakan saat kontrak diperpanjang dan pada penghuni baru. Respons tarif masih memakai parameter bawaan berlabel asumsi sampai kalibrasi historis tersedia.
+- Perubahan tarif dikenakan saat kontrak diperpanjang dan pada penghuni baru. Respons tarif menggunakan parameter impor dan dilengkapi dengan asumsi bawaan.
 - Renovasi memakai distribusi segitiga minimum/modus/maksimum untuk biaya, lama kosong, dan premi tarif. Hasil melaporkan balik modal, ROI 12/24/36 bulan, NPV 36 bulan, dan P10/P50/P90.
 - Skenario memakai seed yang tersimpan untuk hasil Monte Carlo yang dapat diulang.
 
 ## Kesiapan dan keyakinan
 
-Halaman **Simulasi → Status data** menunjukkan kelengkapan atribut kamar, bulan okupansi yang dapat diturunkan, keputusan kontrak, profil biaya, dan status pembanding. Keyakinan mengikuti ambang PRD: tinggi mulai dari 12 bulan dan 20 keputusan kontrak; sedang mulai dari 6 bulan dan 10 keputusan. Tanpa profil biaya atau ketika respons tarif masih asumsi, keyakinan tetap rendah.
+Halaman **Simulasi → Data dan asumsi simulasi** menampilkan sumber tiap kelompok. Keandalan berstatus sedang jika data kamar, kontrak dan biaya lengkap dengan riwayat minimal 12 bulan. Jika syarat ini belum terpenuhi, keandalan berstatus rendah.
 
 ## Kesenjangan yang masih ada
 

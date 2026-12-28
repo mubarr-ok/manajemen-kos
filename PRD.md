@@ -68,11 +68,13 @@ Pemilik membuka **Simulasikan kenaikan tarif** dari dashboard. Tujuannya adalah 
 
 | Kondisi | Aturan |
 |---|---|
-| Ada salinan Excel `whatif` | Gunakan salinan dengan waktu impor paling baru untuk kamar, kontrak, biaya, respons, dan pembanding. Tampilkan nama berkas di ringkasan simulasi. |
-| Belum ada `whatif` | Gunakan data operasional KosKita, profil biaya yang berlaku, serta parameter dan pembanding yang tersedia. |
-| Tidak ada titik respons yang valid | Model memakai perubahan nol untuk perpanjangan kontrak dan penerimaan penghuni baru. Pilihan **Sensitif** saja tidak cukup untuk menghasilkan penurunan keterisian. |
+| Ada data operasional | Utamakan kamar, tarif, penghuni, kontrak dan profil biaya yang berlaku. Pertahankan setiap isian valid, termasuk biaya nol. |
+| Ada isian kosong | Gunakan data yang dapat diturunkan dari catatan terkait, lalu asumsi sintetis untuk kekurangannya. Tandai sumber dan tanggal perpanjangan yang diperkirakan. |
+| Belum ada kontrak | Gunakan kontrak sintetis untuk simulasi saja. Jangan menambahkan kontrak fiktif pada kamar kosong jika sudah ada riwayat operasional. |
+| Belum ada kamar | Gunakan kamar dan kontrak dari satu salinan `whatif` atau `sintetis`. Jika tidak tersedia, gunakan data sintetis bawaan. |
+| Pembanding atau respons belum lengkap | Prioritaskan unggahan khusus, lalu data dari berkas simulasi. Tandai asumsi sintetis. Jangan menyebut harga ilustrasi sebagai median pasar. |
 
-Halaman **Data dan asumsi simulasi** memeriksa data operasional dan menyimpan profil biaya dalam versi terpisah. Perubahan pada halaman ini tidak menulis ulang salinan Excel. Selama `whatif` aktif, perubahan tarif operasional atau unggahan kompetitor terpisah tidak mengganti nilai di dalam salinan tersebut.
+Halaman **Data dan asumsi simulasi**, perhitungan dan penyimpanan rencana menggunakan aturan sumber yang sama. Simpan keterangan sumber bersama hasil. Asumsi sintetis tidak boleh mengubah data operasional.
 
 #### Menghitung dan membaca hasil
 
@@ -140,7 +142,7 @@ Sebelum aplikasi dibuka dari internet, lingkungan produksi harus menggunakan HTT
 - Aplikasi menolak pembayaran kedua untuk penghuni dan periode yang sama.
 - Pembayaran dengan nominal berbeda dari tarif menampilkan peringatan.
 - Aksi hapus/pindah menyediakan waktu undo lima detik sebelum request dikirim.
-- Tanpa `whatif`, ringkasan menampilkan **Data operasional KosKita**. Sesudah impor, ringkasan menampilkan nama berkas aktif. Impor ulang berkas identik dengan sumber yang sama tidak menggandakan baris.
+- Ringkasan dan halaman asumsi menunjukkan sumber yang dipakai, termasuk bagian sintetis. Impor ulang berkas identik dengan sumber yang sama tidak menggandakan baris.
 - Dengan versi perhitungan, isi salinan, periode, bulan mulai, dan parameter yang sama, hasil tiap bulan di lokal dan cloud harus identik.
 - Dialog **Simpan rencana** menolak nama kosong. Pembatalan tidak menambah skenario. Satu konfirmasi valid menambahkan satu rencana dengan pengaturan yang dipilih dan mempertahankan pengaturan itu setelah pengalihan.
 - Menghitung atau menyimpan rencana tidak mengubah tarif dan transaksi operasional. Menyalin draf tidak mengirim pesan.

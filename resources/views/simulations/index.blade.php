@@ -123,12 +123,12 @@
     <section class="panel simulation-panel simulation-baseline" aria-labelledby="baseline-title">
         <div class="panel-heading">
             <div>
-                <h2 id="baseline-title">Ringkasan {{ $period }} bulan terakhir</h2>
-                <p>Data keterisian kamar dan tarif dari aplikasi, serta biaya bulanan yang tersimpan.</p>
+                <h2 id="baseline-title">Ringkasan {{ $baseline['months'] }} bulan terakhir</h2>
+                <p>Keterisian kamar, tarif sewa, dan biaya selama periode yang tersedia.</p>
             </div>
             <form method="GET" action="{{ route('simulations.index') }}" class="baseline-period" data-auto-submit-form>
                 <input type="hidden" name="scenario" value="{{ $scenario }}">
-                <span class="baseline-source-chip">Data operasional KosKita</span>
+                <span class="baseline-source-chip">{{ $readiness['synthetic'] ? 'Memakai asumsi sintetis' : 'Data operasional KosKita' }}</span>
                 <label id="baseline-period-label" class="baseline-period-control">
                     <span>Periode</span>
                     <div class="select-menu" data-select-menu>
@@ -335,7 +335,7 @@
                 </label>
                 @if($priceResponseRows->isNotEmpty())
                     <details class="span-two simulation-assumptions price-response-details" open>
-                        <summary>Perkiraan pengaruh kenaikan tarif · {{ $parameterSnapshot->filename ?? 'file yang diunggah' }}</summary>
+                        <summary>Perkiraan pengaruh kenaikan tarif · {{ $parameterSnapshot->filename ?? 'asumsi sintetis bawaan' }}</summary>
                         <p class="simulation-disclaimer">Angka ini adalah perkiraan, bukan catatan perilaku penghuni kos Anda. Perubahan perpanjangan kontrak ditulis dalam poin persentase; perubahan penghuni baru menunjukkan persentase perubahan jumlah orang per bulan.</p>
                         <div class="table-scroll">
                             <table class="sim-compare-table">

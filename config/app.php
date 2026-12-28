@@ -13,6 +13,4 @@ return [
     'key' => env('APP_KEY'),
     'previous_keys' => array_filter(explode(',', (string) env('APP_PREVIOUS_KEYS', ''))),
     'maintenance' => ['driver' => env('APP_MAINTENANCE_DRIVER', 'file'), 'store' => env('APP_MAINTENANCE_STORE', 'database')],
-    'clarity' => [
-    'project_id' => env('1001eyl3ncn'),],
 ];

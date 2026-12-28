@@ -23,6 +23,9 @@ class RentIncreaseWhatIf
         $scopedRoomIds = array_fill_keys(array_map(fn ($room) => (string) ($room['id_kamar'] ?? ''), $scopedRooms), true);
         $rooms = count($scopedRooms);
         $latestMonth = $base['monthly'] ? end($base['monthly'])['month'] : now('Asia/Jakarta')->format('Y-m');
+        // Riwayat bulanan tetap mencakup penghuni yang sudah pindah, proyeksi tidak.
+        $records['Kontrak_Penghuni'] = array_filter($records['Kontrak_Penghuni'] ?? [],
+            fn ($row) => !(($row['data'] ?? $row)['moved_out'] ?? false));
         $activeContracts = [];
         foreach ($records['Kontrak_Penghuni'] ?? [] as $row) {
             $contract = $row['data'] ?? $row;
@@ -30,7 +33,7 @@ class RentIncreaseWhatIf
             if (!isset($scopedRoomIds[$roomId]) || ($contract['tgl_mulai'] ?? '9999') > CarbonImmutable::parse($latestMonth.'-01')->endOfMonth()->format('Y-m-d') || ($contract['tgl_selesai'] ?? '0000') < $latestMonth.'-01') continue;
             if (!isset($activeContracts[$roomId]) || ($contract['tgl_mulai'] ?? '') > ($activeContracts[$roomId]['tgl_mulai'] ?? '')) $activeContracts[$roomId] = $contract;
         }
-        $occupied = $activeContracts ? (float) count($activeContracts) : min((float) $rooms, (float) $base['average_occupied'] * ($base['room_count'] ? $rooms / $base['room_count'] : 0));
+        $occupied = (float) count($activeContracts);
         $activeRents = array_map(fn ($contract) => (int) ($contract['tarif_per_bulan'] ?? 0), array_values($activeContracts));
         $averageRent = $activeRents ? array_sum($activeRents) / count($activeRents) : (float) $base['average_rent'];
         $increaseAmount = $increaseType === 'nominal' ? $increaseValue : ($averageRent * $increaseValue / 100);
@@ -195,6 +198,7 @@ class RentIncreaseWhatIf
                 : $current * (1 + $increase);
             $affected[] = ['tenant_id' => $data['nama_penghuni'] ?? $data['id_penghuni'] ?? '—', 'room_id' => $room['nama'] ?? $room['name'] ?? $roomId, 'rent' => $current,
                 'new_rent' => (int) $this->roundRent($newRent, (int) ($input['rounding'] ?? 0)),
+                'synthetic' => $data['synthetic'] ?? false, 'estimated_end' => $data['estimated_end'] ?? false,
                 'contract_ends' => $end, 'effective_month' => $applyMonth];
         }
         return $affected;
